@@ -163,6 +163,17 @@ def _unused_topics(settings):
     return topics
 
 
+def _without_leaf_aux_mqtt(published):
+    """The intended addition: leaf3 lines (Dec 2026) carry the car's 12V battery, which the
+    legacy modules predate. Every other publish must match."""
+    return [p for p in published if not p[0].startswith("leaf/auxBatteryVoltage/")]
+
+
+def _without_leaf_aux_influx(points):
+    """As _without_leaf_aux_mqtt, for Influx."""
+    return [p for p in points if not p[1].startswith("leaf,sensor=leaf/auxBatteryVoltage/")]
+
+
 # --- the tests --------------------------------------------------------------------------
 
 @pytest.mark.parametrize("config", CONFIGS, ids=[_config_id(c) for c in CONFIGS])
@@ -181,10 +192,10 @@ def test_mqtt_legacy_topics_are_unchanged(fakes, tmp_path, config, capsys):
         e_skip = _run(new_skip, lambda: new_skip.process_line(line))
         assert e_new == e_old, line
         assert e_skip == e_old, line
-        assert new.mqttClient.published == old.mqttClient.published, line
+        assert _without_leaf_aux_mqtt(new.mqttClient.published) == old.mqttClient.published, line
 
         expected = [p for p in old.mqttClient.published if p[0] not in unused]
-        got = new_skip.mqttClient.published
+        got = _without_leaf_aux_mqtt(new_skip.mqttClient.published)
         if got != expected:
             # The one way they may differ: an Unused channel whose legacy topic raised in
             # the old code (a missing key) and so hid everything after it. Skipping it
@@ -226,7 +237,7 @@ def test_influx_points_are_unchanged(fakes, tmp_path, config, capsys):
         new.write_api.lines.clear()
         assert _run(new, lambda: new.process_line(WHEN, line)) == \
             _run(old, lambda: old.process_line(WHEN, line)), line
-        assert new.write_api.lines == _without_tasmota_unused(old.write_api.lines, line, tasmota), line
+        assert _without_leaf_aux_influx(new.write_api.lines) ==             _without_tasmota_unused(old.write_api.lines, line, tasmota), line
     capsys.readouterr()
 
 
@@ -290,6 +301,31 @@ def test_imu_axes_take_their_names_from_the_config():
     # The legacy topics are indexed and unaffected: naming is an envelope-only change.
     topics = [e.mqtt()[0] for e in emissions if e.mqtt is not None]
     assert "imu/0/acc/0" in topics and "imu/0/gyro/2" in topics
+
+
+def test_leaf3_carries_the_12v_battery_and_older_lines_do_not():
+    """leaf3 adds the 12V auxiliary battery in 0.01 V, printed in volts. 0 is a car node
+    that has not read it yet and gets no reading; leaf and leaf2 lines never have one."""
+    from pyemonlib import emon_decoder, emonSuite
+    ns = {0: {"name": "Leaf"}, 1: {"name": "Outlander"}}
+
+    def aux(line):
+        return [e for e in emon_decoder.decode(line, ns, T_FIXED)
+                if e.reading is not None and e.reading.field == "auxBatteryVoltage"]
+
+    found = aux("leaf3,1,113672,294,22,99,36720,10,150,12.66|00000010:-70")
+    assert len(found) == 1
+    r = found[0].reading
+    assert (r.group, r.name, r.value, r.unit, r.kind) ==         ("Outlander", "auxBatteryVoltage", 12.66, "V", "voltage")
+    assert found[0].mqtt() == ("leaf/auxBatteryVoltage/1", 12.66)
+    assert aux("leaf3,0,113672,294,22,99,36720,10,150,0.00") == []
+    assert aux("leaf2,0,160341,1,23,40,1615,1,0") == []
+    assert aux("leaf,0,57876,77,36,64,11440,8") == []
+
+    # The serial text round-trips through the C++ parser at 0.01 V.
+    p = emonSuite.PayloadLeaf()
+    assert emonSuite.EmonSerial.ParseLeafPayload("leaf3,0,1,2,3,4,5,6,7,13.9", p) == 3
+    assert p.auxBatteryVoltage == 1390 and p.chargeTimeRemaining == 7
 
 
 def test_the_sample_covers_every_payload_type():

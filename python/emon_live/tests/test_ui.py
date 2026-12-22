@@ -27,9 +27,15 @@ def known():
     return lint_pages.known_from_messages(lint_pages.capture_messages(RETAINED))
 
 
+# Feeds the pages read that are newer than the capture: the cars' 12V battery, added with
+# leaf3 in Dec 2026 (pyemonlib emon_decoder._leaf). On the broker once each car node is
+# reflashed; drop them from here when the capture is next refreshed.
+NEWER_THAN_CAPTURE = {"Leaf / auxBatteryVoltage", "Outlander / auxBatteryVoltage"}
+
+
 def test_shannstainable_pages_and_derived_lint_clean():
     names, duplicates = known()
-    errors, warnings = lint_pages.lint(SITE, names, duplicates)
+    errors, warnings = lint_pages.lint(SITE, names | NEWER_THAN_CAPTURE, duplicates)
     assert errors == []
     # The capture predates Node-RED publishing its results (PLAN 2d), so those, and only
     # those, are reported as not on the broker yet.

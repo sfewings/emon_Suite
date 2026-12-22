@@ -502,11 +502,11 @@ void EmonSerial::PrintLeafPayload(Stream& stream, PayloadLeaf* pPayloadLeaf, uns
 {
 	if (pPayloadLeaf == NULL)
 	{
-		stream.print(F("leaf2,subnode,odometer,range,batteryTemperature,batterySOH,batteryWH,batteryChargeBars,chargeTimeRemaining"));
+		stream.print(F("leaf3,subnode,odometer,range,batteryTemperature,batterySOH,batteryWH,batteryChargeBars,chargeTimeRemaining,auxBatteryVoltage"));
 	}
 	else
 	{
-		stream.print(F("leaf2,"));
+		stream.print(F("leaf3,"));
 		stream.print(pPayloadLeaf->subnode);
 		stream.print(F(","));
 		stream.print(pPayloadLeaf->odometer);
@@ -522,6 +522,8 @@ void EmonSerial::PrintLeafPayload(Stream& stream, PayloadLeaf* pPayloadLeaf, uns
 		stream.print(pPayloadLeaf->batteryChargeBars);
 		stream.print(F(","));
 		stream.print(pPayloadLeaf->chargeTimeRemaining);
+		stream.print(F(","));
+		stream.print((float)(pPayloadLeaf->auxBatteryVoltage)/100.0f,2);
 		PrintRelay(stream, pPayloadLeaf);
 		if (timeSinceLast != 0)
 		{
@@ -1437,6 +1439,8 @@ int EmonSerial::ParseLeafPayload(char* str, PayloadLeaf* pPayloadLeaf)
 		version = 1;
 	else if (0 == strcmp(pch, "leaf2"))
 		version = 2;
+	else if (0 == strcmp(pch, "leaf3"))
+		version = 3;
 
 	if (NULL == (pch = strtok(NULL, tok)) || !isDigit(pch) ) return 0;
 	pPayloadLeaf->subnode = atoi(pch);
@@ -1456,6 +1460,11 @@ int EmonSerial::ParseLeafPayload(char* str, PayloadLeaf* pPayloadLeaf)
 	{
 		if (NULL == (pch = strtok(NULL, tok))) return 0;
 		pPayloadLeaf->chargeTimeRemaining = atoi(pch);
+	}
+	if(version >= 3)
+	{
+		if (NULL == (pch = strtok(NULL, tok))) return 0;
+		pPayloadLeaf->auxBatteryVoltage = (unsigned short)(atof(pch)*100.0f + 0.5f);	//volts to 0.01V
 	}
 	if (NULL != (pch = strtok(NULL, tok)) && strlen(pch) == 8) //8 differentiates timeSinceLast from relay
 	{

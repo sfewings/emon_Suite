@@ -301,7 +301,7 @@ void loop ()
 			{
 				PRINT_AND_LOG(AirQuality, Payload);
 			}
-			if (node_id == LEAF_NODE  && len == sizeof(PayloadLeaf))
+			if (node_id == LEAF_NODE  && (len == sizeof(PayloadLeaf) || len == PAYLOAD_LEAF_V2_SIZE))	//v2 size from an unflashed car node: buf was zeroed, so auxBatteryVoltage reads 0 (unknown)
 			{
 				PRINT_AND_LOG(Leaf, Payload);
 			}

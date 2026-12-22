@@ -133,7 +133,8 @@
         {"feed": "Leaf / batterySOH", "label": "SOH", "decimals": 0}
       ],
       "gauge": {"feed": "Leaf / batteryChargeBars", "max": 12},
-      "lines": ["{Leaf / batteryChargeBars|0} / 12 bars · {Leaf / odometer|0} km"]
+      "lines": ["{Leaf / batteryChargeBars|0} / 12 bars · {Leaf / odometer|0} km",
+                "12 V battery {Leaf / auxBatteryVoltage|1} V"]
     },
     {
       "title": "Outlander", "domain": "car",
@@ -146,7 +147,8 @@
         {"feed": "Outlander / batterySOH", "label": "SOH", "decimals": 0}
       ],
       "gauge": {"feed": "Outlander / batteryChargeBars", "max": 12},
-      "lines": ["{Outlander / batteryChargeBars|0} / 12 bars · {Outlander / odometer|0} km"]
+      "lines": ["{Outlander / batteryChargeBars|0} / 12 bars · {Outlander / odometer|0} km",
+                "12 V battery {Outlander / auxBatteryVoltage|1} V"]
     },
     {
       "title": "Dog food", "domain": "rain",

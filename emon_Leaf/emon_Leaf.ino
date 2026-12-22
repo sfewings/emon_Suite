@@ -11,9 +11,9 @@ static const auto LED_ACTION_PIN          = 6;
 static const uint32_t SEND_PERIOD         = 1000*30;//30 seconds if no data updates otherwise.
 static const uint32_t DEBUG_TIME_INTERVAL = 1000; //Limit the debug print of each message
 
-static const int ALL_MESSAGE_IDs[]        = {0x5C5, 0x5A9, 0x5B9, 0x5BC}; //Both EV and car VCM bus messages we mointer
+static const int ALL_MESSAGE_IDs[]        = {0x5C5, 0x292, 0x5A9, 0x5B9, 0x5BC}; //Both EV and car VCM bus messages we mointer
 static const int NUM_MESSAGES             = sizeof(ALL_MESSAGE_IDs)/sizeof(ALL_MESSAGE_IDs[0]);
-static const int CAR_CAN_IDs[]            = {0x5C5};
+static const int CAR_CAN_IDs[]            = {0x5C5, 0x292};
 static const int NUM_CAR_MESSAGES         = sizeof(CAR_CAN_IDs)/sizeof(CAR_CAN_IDs[0]);
 
 static unsigned long        lastDebugTime[NUM_MESSAGES];
@@ -207,6 +207,15 @@ bool processFrame(CanBusData_asukiaaa::Frame& frame)
       return true;
     }
   }
+  else if (frame.id == 0x292)   //658, Car CAN, ABS module. Byte 3 is the 12V lead acid battery in 0.1V, e.g. 0x7F = 12.7V
+  {                             //See LeadAcidBatteryVoltage in https://github.com/dalathegreat/leaf_can_bus_messages CAR-can_AZE0.dbc
+    unsigned short auxBatteryVoltage = ((unsigned short)frame.data[3]) * 10;   //0.1V to the payload's 0.01V
+    if( auxBatteryVoltage != g_payloadLeaf.auxBatteryVoltage )
+    {
+      g_payloadLeaf.auxBatteryVoltage = auxBatteryVoltage;
+      return true;
+    }
+  }
   //EV bus
   else if (frame.id == 0x5A9 && !g_isCAR_CAN_unit )   //1449, 0x5A9 is on both busses!
   {
@@ -309,6 +318,14 @@ void loop()
     wdt_reset();
 
     g_CAN.receive(&frame);
+    if (frame.id == 0x292)
+    {
+      //0x292 also carries brake pressure and other fast changing bytes. Keep only the 12V
+      //byte so the frame is processed and relayed by serial only when the voltage changes.
+      byte voltageByte = frame.data[3];
+      frame.data64 = 0;
+      frame.data[3] = voltageByte;
+    }
     int index = -1;
     for(int i=0;i < NUM_MESSAGES; i++)
     {

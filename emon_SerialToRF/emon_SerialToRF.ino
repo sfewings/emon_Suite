@@ -238,7 +238,7 @@ void loop ()
 		{
 			PARSE_AND_SEND(AirQuality, AIRQUALITY_NODE);
 		}
-		else if (strcmp(prefix, "leaf") == 0 || strcmp(prefix, "leaf2") == 0)
+		else if (strcmp(prefix, "leaf") == 0 || strcmp(prefix, "leaf2") == 0 || strcmp(prefix, "leaf3") == 0)
 		{
 			PARSE_AND_SEND(Leaf, LEAF_NODE);
 		}

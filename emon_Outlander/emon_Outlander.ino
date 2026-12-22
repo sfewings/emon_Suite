@@ -4,7 +4,8 @@
 //
 //Single Arduino on the C-CAN bus (500 kbps) via OBD-II connector.
 //Uses passive CAN messages for odometer, range, and battery voltage/current,
-//plus OBD-II polling (ISO-TP) to the BMU for SOC, capacity, temperature, and SOH.
+//plus OBD-II polling (ISO-TP) to the BMU for SOC, capacity, temperature, and SOH,
+//and to the OBC for the 12V auxiliary battery voltage.
 //
 //CAN protocol verified against the OVMS Outlander module:
 //  https://github.com/GreyPeter/Open-Vehicle-Monitoring-System-3-Outlander
@@ -27,6 +28,14 @@
 //Frame 1 | data[6] | Battery max temperature (Fahrenheit)
 //Frame 4 | data[2:3] / 10 | Max capacity (Ah)
 //        | data[4:5] / 10 | Remaining capacity (Ah)
+//
+//OBD-II polling (OBC 0x765->0x766, service 0x21, PID 3):
+//Frame 1 | data[1] / 10 | DC-DC converter output (V), reported as the 12V auxiliary battery voltage.
+//  No broadcast CAN message for the 12V battery is known on this car. This is the OVMS
+//  Outlander fork's DC-DC output reading (mo_poll_obc.cpp, OBCresponse3), which is the 12V
+//  battery's charging voltage while the car is on. OVMS polls it only while the car is on
+//  or charging; with the car off the OBC may not answer, and the last reading is kept.
+//  Unverified on this car: check against a multimeter on the 12V battery.
 
 #include <CanBusMCP2515_asukiaaa.h>   //See https://github.com/asukiaaa/CanBusMCP2515-arduino
 #include <EmonShared.h>
@@ -41,6 +50,8 @@ static const byte SUBNODE                 = 1;           //Leaf uses subnode 0
 
 static const uint32_t BMU_TX_ID           = 0x761;
 static const uint32_t BMU_RX_ID           = 0x762;
+static const uint32_t OBC_TX_ID           = 0x765;
+static const uint32_t OBC_RX_ID           = 0x766;
 // SOH baseline: new car capacity in Ah (40 Ah for both 2017 and 2020 models per OVMS)
 static const float NEW_CAR_AH             = 40.0;
 // Usable battery capacity for charge time estimate (OVMS uses 12 kWh for all models)
@@ -208,12 +219,12 @@ bool processPassiveFrame(CanBusData_asukiaaa::Frame& frame)
 }
 
 
-// Send ISO-TP single-frame OBD-II request and collect multi-frame response.
+// Send ISO-TP single-frame OBD-II request to an ECU and collect its multi-frame response.
 // Returns number of assembled data bytes (after stripping service+PID), or 0 on timeout.
-int pollBMU(byte pid)
+int pollECU(uint32_t txId, uint32_t rxId, byte pid)
 {
   CanBusData_asukiaaa::Frame txFrame;
-  txFrame.id = BMU_TX_ID;
+  txFrame.id = txId;
   txFrame.ext = false;
   txFrame.len = 8;
   txFrame.data[0] = 0x02;  // ISO-TP single frame, 2 payload bytes
@@ -223,11 +234,11 @@ int pollBMU(byte pid)
 
   if( !g_CAN.tryToSend(txFrame) )
   {
-    Serial.println(F("BMU request send failed"));
+    Serial.println(F("ECU request send failed"));
     return 0;
   }
 
-  // Wait for first frame (FF) from BMU
+  // Wait for first frame (FF) from the ECU
   unsigned long startTime = millis();
   while(millis() - startTime < 1000)
   {
@@ -237,8 +248,8 @@ int pollBMU(byte pid)
     CanBusData_asukiaaa::Frame rxFrame;
     g_CAN.receive(&rxFrame);
 
-    // Route non-BMU frames to passive handler
-    if(rxFrame.id != BMU_RX_ID)
+    // Route other frames to passive handler
+    if(rxFrame.id != rxId)
     {
       processPassiveFrame(rxFrame);
       continue;
@@ -264,7 +275,7 @@ int pollBMU(byte pid)
       for(int i=3; i<8; i++) txFrame.data[i] = 0;
       if( !g_CAN.tryToSend(txFrame) )
       {
-        Serial.println(F("BMU flow control send failed"));
+        Serial.println(F("ECU flow control send failed"));
         return 0;
       }
 
@@ -276,7 +287,7 @@ int pollBMU(byte pid)
         if( !g_CAN.available() ) continue;
 
         g_CAN.receive(&rxFrame);
-        if(rxFrame.id != BMU_RX_ID)
+        if(rxFrame.id != rxId)
         {
           processPassiveFrame(rxFrame);
           continue;
@@ -292,7 +303,8 @@ int pollBMU(byte pid)
     }
   }
 
-  Serial.println(F("BMU poll timeout"));
+  Serial.print(F("ECU poll timeout: 0x"));
+  Serial.println(txId, HEX);
   return 0;
 }
 
@@ -373,6 +385,22 @@ bool parseBMUPid1(int dataLen)
 }
 
 
+// Parse OBC PID 3 response for the DC-DC output, the 12V auxiliary battery voltage
+bool parseOBCPid3(int dataLen)
+{
+  // Frame 1, data[1] = buf[5] (frame 0 carries 4 data bytes): DC-DC output in 0.1V
+  if(dataLen < 6) return false;
+
+  unsigned short auxBatteryVoltage = ((unsigned short)g_isotpBuf[5]) * 10;   //0.1V to the payload's 0.01V
+  if(auxBatteryVoltage != g_payloadLeaf.auxBatteryVoltage)
+  {
+    g_payloadLeaf.auxBatteryVoltage = auxBatteryVoltage;
+    return true;
+  }
+  return false;
+}
+
+
 void loop()
 {
   static uint32_t waitingStart = millis();
@@ -416,12 +444,17 @@ void loop()
     }
   }
 
-  // Periodic OBD-II poll to BMU for battery data
+  // Periodic OBD-II poll to BMU for battery data, and to the OBC for the 12V battery
   if( millis() - lastPollTime > POLL_PERIOD )
   {
     lastPollTime = millis();
-    int dataLen = pollBMU(0x01);
+    int dataLen = pollECU(BMU_TX_ID, BMU_RX_ID, 0x01);
     if( dataLen > 0 && parseBMUPid1(dataLen) )
+    {
+      dataToTransmit = true;
+    }
+    dataLen = pollECU(OBC_TX_ID, OBC_RX_ID, 0x03);
+    if( dataLen > 0 && parseOBCPid3(dataLen) )
     {
       dataToTransmit = true;
     }

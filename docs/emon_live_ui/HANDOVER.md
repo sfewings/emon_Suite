@@ -863,3 +863,22 @@ Decided by the owner on 21 Oct 2026, for PLAN 2b:
   production's emon_live restarted: healthy, 75 derived feeds, MQTT connected, the House
   page checked through nginx. The development instance on 5004 is stopped. Note:
   `docker logs --since` returned nothing on this Pi that morning; read with `--tail`.
+- **2026-12-22, Windows laptop.** Owner: each car's 12V auxiliary battery on its House
+  page card. Branch `leaf_aux_battery`, not merged or deployed. `PayloadLeaf` gains
+  `auxBatteryVoltage` (0.01 V, 0 = not read yet) and the serial line becomes `leaf3`,
+  printed in volts; the decoder publishes `leaf/auxBatteryVoltage/<sub>` and the feeds
+  `Leaf / auxBatteryVoltage` and `Outlander / auxBatteryVoltage`, only from `leaf3` lines
+  and only when non-zero. That is the one addition to the legacy topics, declared in
+  `test_decoder_regression.py`. The cards gain a line, "12 V battery x.x V". `test_ui.py`
+  names the two feeds as newer than the retained capture. Sources: Leaf, Car-CAN 0x292
+  byte 3, 0.1 V (`LeadAcidBatteryVoltage`, dalathegreat `CAR-can_AZE0.dbc`; the DBC is the
+  AZE0's, our car is a ZE0), relayed to the EV-CAN unit like 0x5C5. Outlander: no 12V
+  broadcast frame is known; it polls the OBC (0x765 to 0x766, PID 3) for the DC-DC output,
+  as the OVMS Outlander fork does, so it is the charging voltage with the car on and the
+  last value is kept with it off. Both are unverified against a meter. The receivers
+  (emon_RaspPiSerial, emon_Logger) accept the old packet size too, which reads 0 V. Deploy
+  order, because old code drops the new data: rebuild `emon_serial_to_mqtt` (the compiled
+  pyemonlib rejects `leaf3` lines), then reflash the receiver, then the two car nodes. The
+  linter, `test_runs` and the `emon_feed` period tests fail on this laptop (no
+  `time.tzset`; `mktime` out of range) with or without the change. Run them on the Pi
+  before merging.
