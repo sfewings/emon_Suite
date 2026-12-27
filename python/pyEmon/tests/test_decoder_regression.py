@@ -171,7 +171,7 @@ def _without_leaf_aux_mqtt(published):
 
 def _without_leaf_aux_influx(points):
     """As _without_leaf_aux_mqtt, for Influx."""
-    return [p for p in points if not p[1].startswith("leaf,sensor=leaf/auxBatteryVoltage/")]
+    return [p for p in points if not p[1].startswith("voltage,sensor=leaf/auxBatteryVoltage/")]
 
 
 # --- the tests --------------------------------------------------------------------------
@@ -318,6 +318,12 @@ def test_leaf3_carries_the_12v_battery_and_older_lines_do_not():
     r = found[0].reading
     assert (r.group, r.name, r.value, r.unit, r.kind) ==         ("Outlander", "auxBatteryVoltage", 12.66, "V", "voltage")
     assert found[0].mqtt() == ("leaf/auxBatteryVoltage/1", 12.66)
+    # Influx: the float "voltage" measurement. "leaf"'s value field is an integer in every
+    # site's Influx, which refuses a float there (27 Dec 2026).
+    measurement, tags, value = found[0].influx()
+    assert (measurement, dict(tags)["sensor"], value) == \
+        ("voltage", "leaf/auxBatteryVoltage/1", 12.66)
+    assert isinstance(value, float)
     assert aux("leaf3,0,113672,294,22,99,36720,10,150,0.00") == []
     assert aux("leaf2,0,160341,1,23,40,1615,1,0") == []
     assert aux("leaf,0,57876,77,36,64,11440,8") == []

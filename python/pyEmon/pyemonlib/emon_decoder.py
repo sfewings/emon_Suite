@@ -510,11 +510,14 @@ def _leaf(line: str, ns: Mapping, t: float) -> Optional[List[Emission]]:
     # The 12V auxiliary battery, new in leaf3 (Dec 2026), so not in the legacy modules:
     # the one intended difference from them (tests/test_decoder_regression.py). 0 is a
     # car node that has not read it yet, and is left out rather than shown as 0 V.
+    # Influx: the "voltage" measurement, as the battery and bms nodes write theirs. Not
+    # "leaf", whose "value" field has been an integer since the first car data, so Influx
+    # 1.x refuses a float there ("field type conflict"; 27 Dec 2026).
     if version >= 3 and p.auxBatteryVoltage:
         volts = p.auxBatteryVoltage / 100
         o.emit(o.reading("auxBatteryVoltage", volts, "V", "voltage"),
                lambda: (f"leaf/auxBatteryVoltage/{s}", volts),
-               lambda: ("leaf", _tags(f"leaf/auxBatteryVoltage/{s}", ns[s]["name"],
+               lambda: ("voltage", _tags(f"leaf/auxBatteryVoltage/{s}", ns[s]["name"],
                                       ns[s]["name"] + " - 12V battery voltage"), volts))
     _rssi(o, lambda: ns[s]["name"])
     return o.items
