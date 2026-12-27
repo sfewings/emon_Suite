@@ -882,3 +882,27 @@ Decided by the owner on 21 Oct 2026, for PLAN 2b:
   linter, `test_runs` and the `emon_feed` period tests fail on this laptop (no
   `time.tzset`; `mktime` out of range) with or without the change. Run them on the Pi
   before merging.
+- **2026-12-27, shannstainable Pi.** `leaf_aux_battery` checked out in a worktree,
+  `/share/emon_Suite-leaf`. On the Pi: pyEmon 110 tests (decoder regression for every
+  config included), emon_live 139, all pass; the linter against the live broker reports
+  only the two `auxBatteryVoltage` feeds, as expected until the cars are reflashed. The
+  arm64 cp313 wheel rebuilt from the branch in a throwaway `python:3.13` container (source
+  `docker cp`'d in, no mounts) and committed; the only other pyemonlib change since the
+  20 Nov wheel is master's `emon_feed.Runs` and a comment. **Correction to the deploy
+  order above:** `emon_mqtt_to_influx` decodes the raw `EmonLog/#` lines with the same
+  compiled pyemonlib, so it needs the new image too, or every Leaf and Outlander line
+  stops reaching Influx once a car is reflashed. `mqtt_to_log` only writes raw lines and
+  `tasmota_to_mqtt` never sees a leaf line; neither needs rebuilding. Both images built
+  locally as `:leaf3-test` and each parses `leaf3`. Deploy, from the production checkout
+  after the merge:
+  ```bash
+  for i in emon_serial_to_mqtt emon_mqtt_to_influx; do
+    docker tag sfewings32/$i:latest     sfewings32/$i:pre-leaf3   # the way back
+    docker tag sfewings32/$i:leaf3-test sfewings32/$i:latest
+  done
+  cd /share/emon_Suite/provisioning/shannstainable
+  docker compose up -d --no-deps emon_serial_to_mqtt emon_mqtt_to_influx
+  ```
+  Then reflash the receiver (emon_RaspPiSerial), then the Leaf (both CAN units) and the
+  Outlander. Push the images to Docker Hub once they have run a day; enchantee pulls
+  `:latest` and has no car nodes, so to it the change is inert.
