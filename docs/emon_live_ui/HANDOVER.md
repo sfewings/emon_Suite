@@ -906,3 +906,16 @@ Decided by the owner on 21 Oct 2026, for PLAN 2b:
   Then reflash the receiver (emon_RaspPiSerial), then the Leaf (both CAN units) and the
   Outlander. Push the images to Docker Hub once they have run a day; enchantee pulls
   `:latest` and has no car nodes, so to it the change is inert.
+- **2026-12-27, 12:29, shannstainable Pi. leaf3 deployed** (owner). Merged to master
+  (`271372b`); `emon_serial` and `emon_influx` recreated from the `:leaf3-test` images,
+  tagged `:latest`. No restarts; legacy topics, envelopes (the Outlander's `leaf2` lines
+  still decode) and Influx points per minute as before (power about 245). The House page
+  serves the "12 V battery" lines, a dash until a car sends `leaf3`. Found: `emon_serial`
+  had been running the 19 Oct `:live-test` image, not the 25 Oct `:latest` (never brought
+  up here), so this also brought it the corrupt-line fix and everything since, all already
+  running in `emon_influx` and on the boat. **Way back** is the images that were running,
+  tagged `:pre-leaf3` (not the old `:latest`): tag each `:pre-leaf3` as `:latest`, then
+  `docker compose up -d --no-deps emon_serial_to_mqtt emon_mqtt_to_influx`. Next, the
+  owner: reflash emon_RaspPiSerial, then the Leaf's two CAN units and the Outlander, and
+  check each car's 12 V reading against a meter. Push the two images to Docker Hub after
+  a day.
