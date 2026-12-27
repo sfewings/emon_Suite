@@ -919,3 +919,15 @@ Decided by the owner on 21 Oct 2026, for PLAN 2b:
   owner: reflash emon_RaspPiSerial, then the Leaf's two CAN units and the Outlander, and
   check each car's 12 V reading against a meter. Push the two images to Docker Hub after
   a day.
+- **2026-12-27, 13:15, shannstainable Pi. leaf3 working end to end** (owner reflashed
+  emon_RaspPiSerial, the Leaf and the Outlander; readings 12.80 V and 13.70 V). Found
+  after the reflash: Influx refused every 12V point, `field type conflict`, because
+  `value` in the `leaf` measurement is an integer and 12.8 a float. The tests' fake Influx
+  cannot see that; check `SHOW FIELD KEYS FROM <measurement>` before adding a float to an
+  existing measurement. Fixed (`38f91c5`): the 12V reading goes to the float `voltage`
+  measurement, as the battery and bms nodes' do, tag `sensor=leaf/auxBatteryVoltage/<sub>`.
+  Grafana: `SELECT value FROM voltage WHERE sensor = 'leaf/auxBatteryVoltage/0'`. Images
+  recreated from `:leaf3-influx-test`; no conflicts, writes per minute as before. The
+  readings between the reflash and 13:14 are in MQTT only. Way back: `:leaf3-noinflux`
+  (the morning's images), or `:pre-leaf3` for before leaf3. Still to do: push the two
+  images to Docker Hub after a day; check each 12V reading against a meter.
