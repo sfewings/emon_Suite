@@ -189,6 +189,14 @@ def test1():
     print(f"batteryWH={payload.batteryWH}")
     print(f"batteryChargeBars={payload.batteryChargeBars}")
 
+    LEAF3_MESSAGE = "leaf3,1,113672,294,22,99,36720,10,150,12.66"
+    print(LEAF3_MESSAGE)
+    payload = emonSuite.PayloadLeaf()
+    retval = emonSuite.EmonSerial.ParseLeafPayload(LEAF3_MESSAGE, payload)
+    print('returnVal={}'.format(retval))
+    print(f"chargeTimeRemaining={payload.chargeTimeRemaining}")
+    print(f"auxBatteryVoltage={payload.auxBatteryVoltage}")
+
     DALY_BMS_MESSAGE = "bms,0,52.80,77.5,-25.80,20672,26.00,20,3.306,3.294,3.307,3.293,3.308,3.294,3.307,3.292,3.307,3.294,3.307,3.295,3.308,3.294,3.308,3.294"
     print(DALY_BMS_MESSAGE)
     payload = emonSuite.PayloadDalyBMS()

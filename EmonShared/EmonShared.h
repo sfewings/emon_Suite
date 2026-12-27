@@ -190,7 +190,9 @@ typedef struct PayloadLeaf : PayloadRelay {
   	unsigned long batteryWH;      			//WH in battery
   	byte   batteryChargeBars;     			//Battery available charge bars. As displayed on the car.
 	short  chargeTimeRemaining;   			//Charge time remaining in minutes
+	unsigned short auxBatteryVoltage;		//12V auxiliary battery voltage in 0.01V. 0 = not yet known. Added in leaf3
 } PayloadLeaf;
+#define PAYLOAD_LEAF_V2_SIZE (sizeof(PayloadLeaf) - sizeof(unsigned short))	//RF size before auxBatteryVoltage, still accepted from unflashed car nodes
 
 typedef struct PayloadGPS : PayloadRelay {
 	byte subnode;                           	// 

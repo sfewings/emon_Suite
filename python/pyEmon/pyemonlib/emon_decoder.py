@@ -486,7 +486,8 @@ def _air(line: str, ns: Mapping, t: float) -> Optional[List[Emission]]:
 
 def _leaf(line: str, ns: Mapping, t: float) -> Optional[List[Emission]]:
     p = emonSuite.PayloadLeaf()
-    if not emonSuite.EmonSerial.ParseLeafPayload(line, p):
+    version = emonSuite.EmonSerial.ParseLeafPayload(line, p)
+    if not version:
         return None
     s = p.subnode
     o = _Out("leaf", s, ns, t, line)
@@ -506,6 +507,15 @@ def _leaf(line: str, ns: Mapping, t: float) -> Optional[List[Emission]]:
                lambda topic=topic, value=value: (topic, value),
                lambda sensor=sensor, suffix=suffix, value=value: (
                    "leaf", _tags(sensor, ns[s]["name"], ns[s]["name"] + suffix), value))
+    # The 12V auxiliary battery, new in leaf3 (Dec 2026), so not in the legacy modules:
+    # the one intended difference from them (tests/test_decoder_regression.py). 0 is a
+    # car node that has not read it yet, and is left out rather than shown as 0 V.
+    if version >= 3 and p.auxBatteryVoltage:
+        volts = p.auxBatteryVoltage / 100
+        o.emit(o.reading("auxBatteryVoltage", volts, "V", "voltage"),
+               lambda: (f"leaf/auxBatteryVoltage/{s}", volts),
+               lambda: ("leaf", _tags(f"leaf/auxBatteryVoltage/{s}", ns[s]["name"],
+                                      ns[s]["name"] + " - 12V battery voltage"), volts))
     _rssi(o, lambda: ns[s]["name"])
     return o.items
 

@@ -183,6 +183,7 @@ PYBIND11_MODULE(emonSuite, m) {
     payloadLeaf.def_readwrite("batteryWH", &PayloadLeaf::batteryWH, "Battery WH remaining");
     payloadLeaf.def_readwrite("batteryChargeBars", &PayloadLeaf::batteryChargeBars, "Battery charge bars on Dashboard (12=fully charged)");
     payloadLeaf.def_readwrite("chargeTimeRemaining", &PayloadLeaf::chargeTimeRemaining, "Battery charge time remaining in minutes");
+    payloadLeaf.def_readwrite("auxBatteryVoltage", &PayloadLeaf::auxBatteryVoltage, "12V auxiliary battery voltage in 0.01V. 0 = not known (leaf3 and later)");
 
     //PayloadGPS
     py::class_<PayloadGPS, PayloadRelay> payloadGPS(m, "PayloadGPS");
