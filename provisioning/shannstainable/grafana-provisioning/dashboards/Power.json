@@ -116,6 +116,21 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Dishwasher"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "dark-purple",
+                  "mode": "fixed"
+                }
+              }
+            ]
           }
         ]
       },
@@ -241,7 +256,7 @@
               "type": "fill"
             }
           ],
-          "measurement": "pulse",
+          "measurement": "power",
           "orderByTime": "ASC",
           "policy": "default",
           "refId": "B",
