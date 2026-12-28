@@ -953,3 +953,10 @@ Decided by the owner on 21 Oct 2026, for PLAN 2b:
   redirect to `/live/` is the owner's call. Worktrees: `/share/emon_Suite-live` removed 27
   Dec, `/share/emon-node-red-live` today; development is now a worktree per task (DESIGN
   9.1 rewritten). Owner: all of phase 4 next.
+- **2026-12-28, later. shannstainable's root redirects to `/live/`** (owner):
+  `location = / { return 302 /live/; }` in the host nginx (repo copy
+  `LinuxInstall/etc/nginx/sites-available/default`, equal to the installed file). Every
+  other path is unchanged and still falls through to Node-RED's `location /`. Backup
+  `/home/pi/.cache/nginx_default_before_root_to_live`. Checked: `/` 302, `/live` 301,
+  `/live/` and its API 200, `/grafana/` and `/birds/` as before. Next: phase 4, A
+  (office-temperature).
