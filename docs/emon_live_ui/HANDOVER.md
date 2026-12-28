@@ -206,10 +206,22 @@ change; since 4b it is on `main`, `sites/harvey-farm/`. What the deploy brings: 
 emon_live with the Farm page beside Node-RED's dashboard.
 
 **Deployed 28 Dec 2026** (steps 1 to 3 and 5; step 4 does not apply). The page is
-http://100.70.138.43:5003/ over Tailscale. harvey.fewings.org has never worked: harvey's
-nginx is not running, and the only outside route is the Tailscale funnel
-(https://raspberrypi-harvey.tail88018e.ts.net/) to Grafana. Making the page reachable
-from outside is for later (owner).
+**https://raspberrypi-harvey.tail88018e.ts.net/live/**, public, through Tailscale Funnel
+(`tailscale funnel --bg --set-path /live http://127.0.0.1:5003`; Grafana stays at `/`;
+the config before is `/home/pi/.cache/tailscale_serve_before_live.json` on harvey), and
+http://100.70.138.43:5003/ on the tailnet. Funnel does not redirect `/live` to `/live/`,
+so `ui/index.html` adds the slash itself.
+
+**Why harvey.fewings.org cannot work as things stand** (checked 28 Dec 2026): harvey is on
+Starlink (public address `customer.prthaus1.isp.starlink.com`, changing: 150.228.202.194,
+65.181.23.150, 65.181.31.5), behind carrier-grade NAT (after the router, a private
+172.16.x hop inside Starlink), so no port forward can reach it. shannstainable has a
+static TPG address. Also: the dyndns cron's update is refused by DNS Made Easy
+(`error-auth`, both sites; shannstainable's never changes, so it does not show), so
+harvey.fewings.org is stuck at 65.181.23.150; and harvey's nginx fails to start because
+Funnel holds 443 on its Tailscale address. A custom name needs a redirect to the Funnel
+URL from somewhere reachable, IPv6 (harvey has a public address, untested inbound),
+Starlink's public IPv4 option, or a tunnel service with fewings.org's DNS moved.
 
 1. **Before anything, on harvey**: `cd /share/emon_Suite && git status && git log
    --oneline -1`. Expect `master`, clean but for `python/pyEmon/dist/pyemonlib-0.1.0.tar.gz`
