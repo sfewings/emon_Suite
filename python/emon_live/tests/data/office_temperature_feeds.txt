@@ -1,0 +1,45 @@
+# office-temperature feed names: a sample line for every temp and disp subnode in
+# provisioning/office-temperature/emon_config/20260306-1528.yml, through emon_decoder
+# (Dec 2026). That Pi no longer runs from this repo, so there is no broker or recording
+# to take them from. One per line; for the page linter.
+#
+House temperatures / Ceiling space
+House temperatures / Living room
+House temperatures / Living room slab
+House temperatures / Under roof
+House temperatures / rssi (temp)
+House temperatures / supplyV
+Mobile Box 1 / M1-1
+Mobile Box 1 / M1-2
+Mobile Box 1 / M1-3
+Mobile Box 1 / M1-4
+Mobile Box 1 / rssi (temp)
+Mobile Box 1 / supplyV
+Office Unit 1 / Office room 3
+Office Unit 1 / Office room 4
+Office Unit 1 / Work area - End of office
+Office Unit 1 / rssi (temp)
+Office Unit 1 / supplyV
+Office Unit 2 / Office room 1
+Office Unit 2 / Office room 2
+Office Unit 2 / Roof space
+Office Unit 2 / Work area - Front of office
+Office Unit 2 / rssi (temp)
+Office Unit 2 / supplyV
+Office Unit 5 - Suite 3 / S3-Open office middle
+Office Unit 5 - Suite 3 / S3-Open office rear
+Office Unit 5 - Suite 3 / S3-R&D room middle
+Office Unit 5 - Suite 3 / S3-R&D room rear
+Office Unit 5 - Suite 3 / rssi (temp)
+Office Unit 5 - Suite 3 / supplyV
+QV1 Unit / QV1
+QV1 Unit / rssi (temp)
+QV1 Unit / supplyV
+Server room / rssi (disp)
+Server room / temperature
+Stephen Desk / rssi (disp)
+Stephen Desk / temperature
+Unused disp 0 / rssi (disp)
+Unused disp 0 / temperature
+Unused disp 2 / rssi (disp)
+Unused disp 2 / temperature

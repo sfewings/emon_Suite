@@ -251,8 +251,14 @@ Done when: a day's sailing on the new pages. Way back: restore the nginx `/` loc
 
 ## Phase 4. Consolidation
 
-- [ ] office-temperature and harvey-farm `emon-ui/` folders. office-temperature is the
-      proof that a new site needs no code.
+- [x] office-temperature `emon-ui/` folder, the proof that a new site needs no code (done
+      28 Dec 2026, shannstainable Pi): `site.json` and one Offices page, no `derived.yml`,
+      linted in test_ui against `tests/data/office_temperature_feeds.txt` (names decoded
+      from its emon_config), seen headless on a test broker. An `emon_live` service in its
+      compose file. **Not deployed** (owner): that Pi no longer runs from this repo; a
+      future office deployment needs an armv7 `emon_live` image.
+- [ ] harvey-farm `emon-ui/` folder, replacing its Node-RED dashboard (emon-node-red branch
+      `harvey-farm`), with a `derived.yml` for its daily totals. Deployed on the harvey Pi.
 - [ ] Move each site's flows to `provisioning/<site>/node-red/flows.json`; shared
       `settings.js` takes `flowFile` from the environment; drop dashboard packages;
       archive the per-site `emon-node-red` branches (DESIGN 4.6).

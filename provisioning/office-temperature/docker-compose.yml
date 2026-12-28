@@ -86,6 +86,27 @@ services:
       - mosquitto
     restart: always
 
+  # emon_live, the live pages (docs/emon_live_ui, PLAN 4a): page files only, no derived.yml,
+  # so no Influx and nothing published. Added Dec 2026 for completeness; that Pi no longer
+  # runs from this repo. Needs an emon_live image for its platform: the Pi 3B is armv7,
+  # and sfewings32/emon_live has so far only been built locally on arm64.
+  emon_live:
+    image: sfewings32/emon_live:latest
+    container_name: emon_live
+    ports:
+      - 5003:5003
+    volumes:
+      - ../../python:/python:ro
+      - ../../ui:/ui:ro
+      - ./emon-ui:/site:ro
+    environment:
+      - MQTT_IP=mqtt
+      - INFLUX_URL=none
+      - TZ=Australia/Perth
+    depends_on:
+      - mosquitto
+    restart: always
+
   query_bom:
     image: query_bom:v1
     container_name: query_bom

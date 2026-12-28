@@ -1,0 +1,58 @@
+{
+  "title": "Offices",
+  "tiles": [
+    {
+      "title": "Office Unit 1", "domain": "heat", "cols": 2,
+      "values": [
+        {"feed": "Office Unit 1 / Office room 4", "label": "Room 4", "decimals": 1},
+        {"feed": "Office Unit 1 / Office room 3", "label": "Room 3", "decimals": 1},
+        {"feed": "Office Unit 1 / Work area - End of office", "label": "End", "decimals": 1}
+      ]
+    },
+    {
+      "title": "Office Unit 2", "domain": "heat", "cols": 2,
+      "values": [
+        {"feed": "Office Unit 2 / Office room 1", "label": "Room 1", "decimals": 1},
+        {"feed": "Office Unit 2 / Office room 2", "label": "Room 2", "decimals": 1},
+        {"feed": "Office Unit 2 / Work area - Front of office", "label": "Front", "decimals": 1},
+        {"feed": "Office Unit 2 / Roof space", "label": "Roof", "decimals": 1}
+      ]
+    },
+    {
+      "title": "Suite 3", "domain": "heat", "cols": 2,
+      "values": [
+        {"feed": "Office Unit 5 - Suite 3 / S3-R&D room rear", "label": "R&D rear", "decimals": 1},
+        {"feed": "Office Unit 5 - Suite 3 / S3-R&D room middle", "label": "R&D mid", "decimals": 1},
+        {"feed": "Office Unit 5 - Suite 3 / S3-Open office rear", "label": "Open rear", "decimals": 1},
+        {"feed": "Office Unit 5 - Suite 3 / S3-Open office middle", "label": "Open mid", "decimals": 1}
+      ]
+    },
+    {
+      "title": "Mobile Box 1", "domain": "heat", "cols": 2,
+      "values": [
+        {"feed": "Mobile Box 1 / M1-1", "label": "M1-1", "decimals": 1},
+        {"feed": "Mobile Box 1 / M1-2", "label": "M1-2", "decimals": 1},
+        {"feed": "Mobile Box 1 / M1-3", "label": "M1-3", "decimals": 1},
+        {"feed": "Mobile Box 1 / M1-4", "label": "M1-4", "decimals": 1}
+      ]
+    },
+    {
+      "title": "Rooms", "domain": "heat", "cols": 2,
+      "values": [
+        {"feed": "Server room / temperature", "label": "Server", "decimals": 1},
+        {"feed": "Stephen Desk / temperature", "label": "Desk", "decimals": 1},
+        {"feed": "QV1 Unit / QV1", "label": "QV1", "decimals": 1}
+      ]
+    },
+    {
+      "title": "Batteries", "domain": "batt", "cols": 2,
+      "values": [
+        {"feed": "Office Unit 1 / supplyV", "label": "Unit 1", "decimals": 2},
+        {"feed": "Office Unit 2 / supplyV", "label": "Unit 2", "decimals": 2},
+        {"feed": "Office Unit 5 - Suite 3 / supplyV", "label": "Suite 3", "decimals": 2},
+        {"feed": "Mobile Box 1 / supplyV", "label": "Box 1", "decimals": 2},
+        {"feed": "QV1 Unit / supplyV", "label": "QV1", "decimals": 2}
+      ]
+    }
+  ]
+}

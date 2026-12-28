@@ -960,3 +960,15 @@ Decided by the owner on 21 Oct 2026, for PLAN 2b:
   `/home/pi/.cache/nginx_default_before_root_to_live`. Checked: `/` 302, `/live` 301,
   `/live/` and its API 200, `/grafana/` and `/birds/` as before. Next: phase 4, A
   (office-temperature).
+- **2026-12-28, shannstainable Pi. PLAN 4a, office-temperature** (owner: for completeness;
+  that Pi no longer runs from this repo, so not deployed). `provisioning/office-temperature/
+  emon-ui/`: `site.json` and an Offices page (the four office units, Mobile Box 1, the
+  server room and desk displays, QV1, and the sensors' supply voltages), **no derived.yml
+  and no code**. Its names come from decoding a sample line for every temp and disp subnode
+  of `20260306-1528.yml` (the config is a copy of a house one, so it also names nodes an
+  office lacks; the page leaves those to All feeds); pinned in
+  `python/emon_live/tests/data/office_temperature_feeds.txt` and linted in test_ui (140
+  pass). Seen headless at 390 and 1280 px on a throwaway broker (127.0.0.1:1884) with
+  sample envelopes and a read-only emon_live on 5006, both removed after. An `emon_live`
+  service in its compose file, `INFLUX_URL=none`. A future office deployment needs an
+  armv7 `emon_live` image (`build.sh -p arm32`). Next: 4a harvey-farm.

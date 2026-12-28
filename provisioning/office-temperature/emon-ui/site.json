@@ -1,0 +1,12 @@
+{
+  "title": "Office temperatures",
+  "theme": "day",
+  "poll": 5,
+  "fresh": 300,
+  "gone": 1200,
+  "pages": [
+    {"id": "offices", "title": "Offices"},
+    {"id": "_all", "title": "All feeds"}
+  ],
+  "default": "offices"
+}
