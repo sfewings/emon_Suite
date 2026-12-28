@@ -367,7 +367,8 @@ the menu. The route and the block are inert without it.
   `whatsapp-api/`) is in the site folder, untracked. No Dashboard 1 since 4b. The old
   branches are tags `archive/nodeRed` and so on. Node-RED saves `flows.json` compact on one line; keep
   it so (`json.dumps(o, separators=(",", ":"), ensure_ascii=False)` round-trips it
-  exactly). Its flow context is in memory only.
+  exactly). Its flow context is kept in files, `sites/shannstainable/context/`, since 28 Dec
+  2026, so a restart no longer loses the day's totals.
 - To run Node-RED's function code: there is no `node` on the host; per CLAUDE.md,
   `docker cp` a harness to `node_red:/tmp` and `docker exec node_red node /tmp/...`.
 - Compose for the site runs from `provisioning/shannstainable/` in the **production**
@@ -1124,3 +1125,17 @@ Decided by the owner on 21 Oct 2026, for PLAN 2b:
   (power 150 to 174 against 168 to 174), raw log growing, envelopes and legacy topics
   (`power/0/0` included) on the broker, the Farm page's feeds fresh. Way back: tag each
   `:pre-shims-out` as `:latest` and recreate.
+- 28 Dec 2026 (both sites): **Node-RED's daily totals survive a restart.** emon_live already
+  did: it re-seeds from Influx on start, and a restart today brought all 56 derived values
+  back within normal drift. Node-RED kept its context in memory, and the "Persistence
+  Helper" subflow in both sites' flows was never instantiated. Now the shared `settings.js`
+  makes `localfilesystem` the default context store (`sites/<site>/context/`, untracked).
+  Three functions per site changed (emon-node-red `0265b42`): `flowStartTime` and the
+  battery voltage times are read through `new Date()`, as a restored Date comes back as
+  text; and the email's restart warning now fires when the previous midnight's email did
+  not store its date (a missed midnight or lost state), since a restart alone no longer
+  spoils the totals. Checked by restarting each Node-RED with the context read before and
+  after: shannstainable 104 keys, harvey 21, none lost, every day-start counter the same.
+  Not handled: a midnight missed while Node-RED is down leaves the next day's totals
+  spanning two days; the email warns. The 4b log line above about the memory store is
+  history.
