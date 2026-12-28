@@ -7,7 +7,7 @@ emon_serial_to_mqtt image so the bridge code is the image's.
 
 For the emon_live test bench: a throwaway broker (DESIGN 9.2). Pointed at a production
 broker it is a live sail as far as every consumer knows, EmonLog included, so emon_influx
-and emon_log store it: HANDOVER says how that was done and cleaned up on 27 Oct 2026.
+and emon_log store it: docs/emon_live_ui PLAN 3 says how that was done and cleaned up on 27 Oct 2026.
 """
 import re
 import sys
