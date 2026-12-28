@@ -1,5 +1,5 @@
 # enchantee feed names: the 20260211-1447.yml config decoding 20260517_Frostbite_1.TXT
-# through emon_decoder (HANDOVER, enchantee Pi). One per line; for the page linter.
+# through emon_decoder (docs/emon_live_ui README, Machines). One per line; for the page linter.
 #
 # The nine IMU axis names were updated by hand for emon_config 20261103-1426, which
 # names the axes (axis0/1/2) so they decode as 'acc fore-aft' rather than 'acc 0'.

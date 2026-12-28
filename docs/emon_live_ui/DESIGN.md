@@ -1,10 +1,12 @@
 # emon live UI redesign: design
 
-This is the authoritative design for the work on branch `emon_live_ui`. It records what
-was decided, why, and what was rejected. It does not record progress; that is in
-`HANDOVER.md`. The task list is in `PLAN.md`. Facts gathered from the existing system
-(what Node-RED computes today, how the daily emails differ, known bugs) are in
-`INVENTORY.md`.
+The design of the live pages and the self-describing MQTT under them, as built. Written
+for branch `emon_live_ui` (merged 27 Oct 2026, every phase done 28 Dec 2026) and kept as
+the reference for the running system. It records what was decided, why, and what was
+rejected; where building changed a plan, an **As built** paragraph says so beside it.
+Where everything runs and what is still open are in `README.md`; what was done when is in
+`PLAN.md`. Facts gathered from the old system (what Node-RED computed, how the daily
+emails differed, known bugs) are in `INVENTORY.md`.
 
 `proposal.html` is the illustrated proposal this design came from (revision 3,
 October 2026), including the page mockups and the three data-age states. Open it in a
@@ -91,7 +93,8 @@ section 4.1. Two consequences:
   keeping their class names and constructor signatures so the existing runners
   (`emonSerialToMQTT.py`, `emonMQTTToInflux.py`, `emonLogToInflux.py`, `emonCSVToMQTT.py`,
   `emonGPSDToMQTT.py`) and `enchantee_racing/tests/replay/replay.py` keep working
-  unchanged. They are removed in the final phase, after those callers have moved.
+  unchanged. They are removed in the final phase, after those callers have moved
+  (done 28 Dec 2026, PLAN 4c; 4.1 as built).
 
 ### D5. Single-site calculations stay in Node-RED for now.
 
@@ -241,10 +244,11 @@ the whole `emon/...` namespace off.
 - GPS position keeps its single atomic `{"lat","lon"}` value (race app DESIGN 3): in the
   envelope, `v` is that object.
 - `emon/config` (retained): the active settings file as JSON plus its filename, published
-  on load, on every reload and on every (re)connect to the broker. The production brokers
-  have no persistence, so a broker restart drops every retained message; envelopes come
-  back with the next reading, but `emon/config` would otherwise not return until the
-  bridge restarted.
+  on load, on every reload and on every (re)connect to the broker. When this was built the
+  production brokers had no persistence, so a broker restart dropped every retained
+  message; envelopes come back with the next reading, but `emon/config` would otherwise
+  not return until the bridge restarted. All three sites' brokers persist now; the
+  publish on reconnect stays.
 - `emon/derived/<id>` (retained): same envelope, `node: "derived"`, published by
   `emon_live` or, per D5, by Node-RED.
 - Event payloads such as `race/event` keep their fields and gain `t` and `kind: "event"`
@@ -396,7 +400,7 @@ provisioning/<site>/
     site.json
     pages/<page>.json
     derived.yml
-  node-red/flows.json     final phase only
+  node-red/flows.json     planned; not done: the flows are in emon-node-red (4.6)
   docker-compose.yml      + emon_live service
 ```
 
@@ -526,7 +530,9 @@ Tile keys: `title`, `domain` (`power solar batt heat water rain car other`), `sp
 (1 or 2), `fresh` and `gone` (seconds; tile, then page, then site, then 60 and 300),
 `headline` (a template shown in the heading, which moves the age to the foot).
 Templates anywhere take `{feed}`, `{feed|N}` for N decimal places, or `{feed|time}` for
-seconds since the epoch shown as "Today 18:54" (`"format": "time"` on a value); `unit: ""` hides a
+seconds since the epoch, shown as "18:54" today, "Yest 18:54", "Mon 18:54" within the
+week, else "22 Oct 18:54" (`"format": "time"` on a value, which sets the day small in
+front of the time so it fits a half-width column); `unit: ""` hides a
 unit. A tile's age is its newest feed's; a value whose own feed is past `gone` shows a
 dash. `site.json` takes `title`, `theme`, `poll` (s), `fresh`, `gone`, `pages`,
 `default`; a page id `_all` is built in: every feed known, one tile per group, which is
@@ -566,7 +572,7 @@ reference; the decisions behind it:
   earliest boundary of the operators it feeds and run through them in time order, which
   rebuilds chains (the export estimate) that no aggregate can. Month and year deltas
   take a bounded `first()` instead. Every query names one series and a time window
-  (HANDOVER: an unbounded query froze the Pi). shannstainable: about 340,000 rows,
+  (README: an unbounded query froze the Pi). shannstainable: about 340,000 rows,
   30 s, 77 MB at 20:30.
 - **Influx series are named in derived.yml** (`influx:`: feed to `measurement sensor`),
   not derived from feed names: Influx's `sensorGroup`/`sensorName` tags do not always
@@ -786,8 +792,8 @@ overlap table of which project computes what today.
 ## 8. Deferred, with reasons
 
 - **Generic daily email** (`provisioning/<site>/email.yml` rendered by emon_live). Would
-  remove the per-branch drift in INVENTORY 3. Deferred until emon_live exists and
-  computes the daily totals the email reports.
+  remove the per-branch drift in INVENTORY 3. emon_live now computes the daily totals the
+  email reports; the email has not been moved.
 - **Shower detection, dog-fed, tank average as operators** (D5).
 - **Server-sent events instead of polling.** A small upgrade if push is ever wanted.
 - **Stopping the legacy topics.** Only after Node-RED, both apps and every Grafana
@@ -795,7 +801,7 @@ overlap table of which project computes what today.
 
 ---
 
-## 9. Engineering rules for this branch
+## 9. Engineering rules
 
 ### 9.1 Development never touches a production checkout
 
@@ -853,8 +859,8 @@ names and unbalanced braces. Not yet wired into `build.sh`.
   `tests/conftest.py` puts the source first on the path and borrows the compiled
   `emonSuite` from the installed package. On the Windows laptop the cp314 win_amd64 wheel
   in `pyEmon/dist` works; on a Pi, the arm wheel.
-- The sample is synthetic for house nodes until a real shannstainable log is available,
-  and real for boat nodes (Frostbite recordings). `tests/data/make_emonlog_sample.py
+- The sample's house nodes are synthetic plus 138 real shannstainable lines (PLAN 1c), and
+  its boat nodes real (Frostbite recordings). `tests/data/make_emonlog_sample.py
   --house <log>` adds a real log's lines.
 - Ported race app functions bring their tests with them.
 

@@ -1,8 +1,15 @@
-# emon live UI redesign: inventory of the existing system
+# emon live UI redesign: inventory of the system as it was
 
 Facts gathered on 19 October 2026 from the `emon-node-red` repository and emon_Suite,
 recorded here because the Node-RED flows are in a different repository and a later
 session should not have to re-derive them. Where this says "today", it means that date.
+
+**A snapshot, kept as found.** It is not updated. Since then: every row marked
+`derived.yml` below is computed by emon_live; Node-RED's dashboards are gone at
+shannstainable and enchantee (enchantee has no Node-RED at all); the branches below were
+replaced on 28 Dec 2026 by one branch, `main`, with a folder a site, and survive as tags
+`archive/<branch>` (DESIGN 4.6). Section 5's issues that are still open are listed in
+`README.md`, Outstanding.
 
 Node-RED branches in `emon-node-red` (remote `origin`):
 

@@ -12,8 +12,8 @@ The pages at http://enchantee.local/live/ (and shannstainable's /live/) are `emo
 (`python/emon_live/`), the page engine in `ui/`, and each site's `provisioning/<site>/
 emon-ui/`, over the `emon/...` envelopes the bridges publish (`python/pyEmon/pyemonlib/
 emon_feed.py`). They came from branch `emon_live_ui`, merged on 27 Oct 2026. Before
-working on any of it, read `docs/emon_live_ui/HANDOVER.md`: state, machines, how each
-site is deployed. On a Pi, develop it in a worktree, never in this production checkout
+working on any of it, read `docs/emon_live_ui/README.md`: where each site runs, how to
+work on it, what to watch for and what is still open. On a Pi, develop it in a worktree, never in this production checkout
 (DESIGN 9.1).
 
 ## This checkout IS the deployment

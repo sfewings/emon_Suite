@@ -12,7 +12,7 @@ Two ways, both through derived.Derived:
 
 **Every query names one series and carries a time bound.** An unbounded query against
 this Influx (1.x, data since 2019) once froze the shannstainable Pi until its watchdog
-reset it (HANDOVER, 21 Oct 2026). Each input is replayed only as far back as
+reset it (docs/emon_live_ui, PLAN 2b). Each input is replayed only as far back as
 Derived.replay_since says it must be, never more than 36 hours, and a baseline query
 looks in a window that widens only if it finds nothing.
 
