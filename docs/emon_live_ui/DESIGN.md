@@ -784,13 +784,20 @@ overlap table of which project computes what today.
 ### 9.1 Development never touches a production checkout
 
 On a Pi, `/share/emon_Suite` **is** production: containers bind-mount provisioning and
-code from it. Never switch its branch. Develop in a separate worktree:
+code from it. Never switch its branch. Develop in a worktree made for the task, and
+remove it once the task's branch has merged:
 
 ```bash
 cd /share/emon_Suite
 git fetch origin
-git worktree add /share/emon_Suite-live emon_live_ui
+git worktree add /share/emon_Suite-<task> -b <task> origin/master
+# ... work, test, merge to master, pull in /share/emon_Suite ...
+git worktree remove /share/emon_Suite-<task>
 ```
+
+Until 28 Dec 2026 there was one standing worktree, `/share/emon_Suite-live` on
+`emon_live_ui`, on both Pis; after the 27 Oct merge each feature became a short branch from
+`master`, and the standing worktree was removed at shannstainable on 27 Dec 2026.
 
 Read `../../CLAUDE.md` on container mounts before any `docker exec`. Container scratch
 work goes in `/tmp` inside the container, never under `/share`.

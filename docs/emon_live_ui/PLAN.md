@@ -88,11 +88,11 @@ byte-identical.
       mqtt_to_log only imports pyemonlib, so it was not rebuilt.
 - [x] Deploy at shannstainable. Watch Node-RED Instant Data and Grafana for a day.
       Deployed 21 Oct 2026 14:11 (local images, see HANDOVER).
-- [ ] **Started 25 Oct 2026** (owner). Deploy at enchantee: steps in HANDOVER, "Deploying
-      phase 1 at enchantee". Images rebuilt from the branch on 25 Oct with the serial fix
-      and checked against enchantee's config (boat A/B); pushed to Docker Hub by the owner.
-      Deployed at enchantee 25 Oct 2026 20:59 (HANDOVER log). Still to check, with the
-      boat's nodes reporting: the race app HUD, an event_recorder recording, Grafana.
+- [x] Deploy at enchantee: steps in HANDOVER, "Deploying phase 1 at enchantee". Images
+      rebuilt from the branch on 25 Oct with the serial fix and checked against enchantee's
+      config (boat A/B); pushed to Docker Hub by the owner. Deployed at enchantee 25 Oct
+      2026 20:59 (HANDOVER log). Owner confirmed 28 Dec 2026, with the boat's nodes
+      reporting: the race app HUD, an event_recorder recording, Grafana.
 
 Done when: both sites publish `emon/#` and `emon/config` and nothing downstream noticed.
 Way back: redeploy the previous image tags (`:pre-live-ui` at shannstainable).
@@ -156,8 +156,10 @@ Goal: a phone-friendly replacement for Instant Data, running beside it.
       bind-mounted, site folder read-only. Image `sfewings32/emon_live:latest`
       (`python/emon_live/Dockerfile`, `build.sh -c emon_live`), built on the Pi, not
       pushed. Until the merge it runs from the worktree (HANDOVER, Machines).
-- [ ] Run beside Instant Data. Owner, 30 Oct 2026: leave Node-RED's dashboard running for
+- [x] Run beside Instant Data. Owner, 30 Oct 2026: leave Node-RED's dashboard running for
       at least another week, so not before 6 Nov. Then disable the Dashboard 1 tabs.
+      **Done 28 Dec 2026** (owner): all seven `ui_tab` nodes disabled and hidden through
+      the admin API, emon-node-red `nodeRed` `247a61b`; the flows' logic still runs.
 
 ### 2f. The Energy page and its Sankey (done 29 Oct 2026; written on the laptop, checked on the Pi)
 - [x] `sankey:` block in derived.yml, `/api/energy?period=...` and `energy.py` (DESIGN
@@ -223,7 +225,7 @@ Goal: the boat's Node-RED pages replaced, on the iPad mini 3 and the Waveshare k
       the 2c menu. Seen in headless Chromium against a Frostbite replay, not yet on iOS.
 - [x] **Check on the iPad mini 3 before anything else** (boat). Owner, 27 Oct 2026, on the
       test bench: the controls look OK, to be improved later.
-- [ ] `provisioning/enchantee/emon-ui/`: `site.json`, pages `dials`, `navigation`,
+- [x] `provisioning/enchantee/emon-ui/`: `site.json`, pages `dials`, `navigation`,
       `weather`, `motor`, `battery`; HUD and Race as links to the race app (INVENTORY 4).
       Owner, 27 Oct, after seeing them on the kiosk: no Dials page and no HUD or Race
       links; Motor, Navigation, Weather, Battery; larger tabs; the Power panel on Battery.
@@ -231,16 +233,17 @@ Goal: the boat's Node-RED pages replaced, on the iPad mini 3 and the Waveshare k
       to have something to check on the iPad. **27 Oct**: laid out for the iPad and the
       kiosk (page `cols`, DESIGN 6.2); each fits 1024 by 690 headless. Owner to look on the
       iPad and the kiosk. Battery voltage dial (40 to 60 V, amber under 50, red under 48)
-      confirmed by the owner, 27 Oct.
+      confirmed by the owner, 27 Oct. Owner, 28 Dec 2026: checked on the iPad and the kiosk.
 - [x] `derived.yml` with `twa`, `awa`, `leeway`, `heel`, battery energy (DESIGN D3).
       Done 27 Oct 2026 (DESIGN 6.3 as built, phase 3); motor energy too. On the draft pages.
-- [ ] nginx and kiosk launcher changes in `provisioning/enchantee/etc/...` (DESIGN 6.4).
+- [x] nginx and kiosk launcher changes in `provisioning/enchantee/etc/...` (DESIGN 6.4).
       Keep Node-RED's UI at `/nodered/ui/` until a sail has been done on the new pages.
       **Deployed 27 Oct 2026, 21:24** (owner's go-ahead): emon_live from the worktree,
       nginx `/` to it, the kiosk launcher on `#motor` (HANDOVER, "Deploying phase 3 at
       enchantee"). Waiting on a day's sailing on the new pages. **14 Nov 2026**: Node-RED
       removed from the boat, its `/nodered/` location with it, at the owner's word,
-      ahead of that sail (HANDOVER session log).
+      ahead of that sail (HANDOVER session log). Owner, 28 Dec 2026: sailed on the new
+      pages. **Phase 3 done.**
 
 Done when: a day's sailing on the new pages. Way back: restore the nginx `/` location.
 

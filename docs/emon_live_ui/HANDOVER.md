@@ -12,15 +12,16 @@ files and the git history.
 ## Start of every session
 
 1. Confirm where you are. On a Pi, **never** work in `/share/emon_Suite` itself, which is
-   production; use the worktree (DESIGN 9.1).
+   production. Make a worktree for the task from `master`, and remove it once the branch
+   has merged (DESIGN 9.1):
    ```bash
-   git -C /share/emon_Suite-live branch --show-current   # expect emon_live_ui
-   git -C /share/emon_Suite-live pull
+   cd /share/emon_Suite && git fetch origin
+   git worktree add /share/emon_Suite-<task> -b <task> origin/master
    ```
 2. Read, in order: the root `CLAUDE.md` (container mounts, the 27-Sep-2026 deletion),
    this file, `PLAN.md`, then the `DESIGN.md` sections the next task cites.
-3. Merge `master` into the branch if it has moved, so the branch never drifts far:
-   `git merge origin/master`. Resolve, run the tests, commit.
+3. If the task takes more than one session, merge `master` into its branch when `master`
+   has moved: `git merge origin/master`. Resolve, run the tests, commit.
 4. Pick the first unticked task in `PLAN.md`. Each is sized for one session.
 
 ## End of every session
@@ -34,6 +35,11 @@ files and the git history.
    commit on a laptop is invisible to the Pi.
 
 ## Where it is up to
+
+**28 Dec 2026: phases 0 to 3 are done; phase 4 (consolidation) is what is left**, all
+three tasks of it, at the owner's word. Each is its own short branch from `master`, in a
+worktree made for it. The rest of this section is the history of how phases 1 to 3 were
+deployed, kept for the commands and the ways back.
 
 **Merged into `master` on 27 Oct 2026** (owner's decision, ahead of phase 2's end on 30
 Oct). Enchantee's emon_live then moved to run from the production checkout (session
@@ -295,15 +301,14 @@ the menu. The route and the block are inert without it.
 ### shannstainable Pi (where this finishes)
 
 - Hostname `raspberrypi`, aarch64, Python 3.11.2. Production checkout
-  `/share/emon_Suite`, kept on `master`; development worktree `/share/emon_Suite-live`
-  on `emon_live_ui` (created 19 Oct 2026). To pick up the branch here, `git -C
-  /share/emon_Suite-live pull`; never `git checkout emon_live_ui` in production, which
-  also stops the worktree being created (a branch can be checked out in one place only).
+  `/share/emon_Suite`, kept on `master`. Development in a worktree per task (DESIGN 9.1);
+  the standing `/share/emon_Suite-live` (19 Oct to 27 Dec 2026) is gone.
 - Node-RED user directory `/share/emon-node-red`, on branch `nodeRed`, bind-mounted into
-  the running `node_red`: it is production, like `/share/emon_Suite`. Its `flows.json`
-  carries changes since Aug 2026 never committed on `nodeRed`. Development is in the
-  worktree `/share/emon-node-red-live`, branch `emon_live_ui` (created 23 Oct 2026, from
-  a snapshot of the live flows). Node-RED saves `flows.json` compact on one line; keep
+  the running `node_red`: it is production, like `/share/emon_Suite`. Since Nov 2026 its
+  `flows.json` is committed on `nodeRed` and equals the live flows. Its `emon_live_ui`
+  branch (2d) was carried into `nodeRed` by copying flows, not by a merge, so git does
+  not show it merged; its four nodes are in `nodeRed`, identical (checked by id, 28 Dec
+  2026). Its worktree `/share/emon-node-red-live` was removed that day. Node-RED saves `flows.json` compact on one line; keep
   it so (`json.dumps(o, separators=(",", ":"), ensure_ascii=False)` round-trips it
   exactly). Its flow context is in memory only.
 - To run Node-RED's function code: there is no `node` on the host; per CLAUDE.md,
@@ -381,8 +386,9 @@ the menu. The route and the block are inert without it.
   conventions are in the root `CLAUDE.md` and `python/enchantee_racing/CLAUDE.md`. The
   iPad mini 3 (iOS 12) is the browser floor.
 - Production checkout `/share/emon_Suite` is back on `master` (25 Oct 2026; nothing the
-  boat runs differs from the branch, and its images come from Docker Hub). Development
-  worktree `/share/emon_Suite-live` on `emon_live_ui`, as at shannstainable.
+  boat runs differs from the branch, and its images come from Docker Hub). It may still
+  have the standing worktree `/share/emon_Suite-live` on `emon_live_ui`: check `git
+  worktree list` there, and remove it once it is clean and merged, as at shannstainable.
 - **No Node-RED since 14 Nov 2026.** Its user directory `/share/emon-node-red` (branch
   `Enchantee`, clean and level with origin) is left on disk as the reference it was for
   phase 3: INVENTORY 4 lists its widgets and their topics, and the gauge ranges are in
@@ -937,3 +943,13 @@ Decided by the owner on 21 Oct 2026, for PLAN 2b:
   gpsd images removed (`live-test`, `enchantee-candidate`, `pre-live-ui`, `pre-tasmota`,
   `pre-leaf3`, `leaf3-noinflux`), so the way back is now a rebuild from an earlier commit.
   enchantee gets leaf3 at its next pull, inert there. The voltage work is complete.
+- **2026-12-28, shannstainable Pi. Phases 1 to 3 closed** (owner). Confirmed by the owner:
+  PLAN 1e's boat checks (HUD, a recording, Grafana), the enchantee pages on the iPad and
+  the kiosk, and a day's sailing on them. PLAN 2e: Node-RED's seven Dashboard 1 tabs
+  disabled and hidden through the admin API (deployment type `nodes`; backup
+  `/home/pi/.cache/nodered_backup/flows_20261228_before_dashboard_off.json`), emon-node-red
+  `247a61b`; Node-RED's `emon/derived` results still publish. The public site root
+  (`location /` to Node-RED's `/ui/`) now shows an empty dashboard: whether it should
+  redirect to `/live/` is the owner's call. Worktrees: `/share/emon_Suite-live` removed 27
+  Dec, `/share/emon-node-red-live` today; development is now a worktree per task (DESIGN
+  9.1 rewritten). Owner: all of phase 4 next.
