@@ -195,6 +195,9 @@ services:
     container_name: node_red
     environment:
       - TZ=${TIMEZONE}
+      # emon-node-red (private) on main: sites/shannstainable/ is this site's userDir, flows and
+      # packages; settings.js and entrypoint.sh are shared (emon_live DESIGN 4.6)
+      - NODE_RED_SITE=shannstainable
     entrypoint: /data/entrypoint.sh
     ports:
       - "1880:1880"

@@ -142,6 +142,9 @@ services:
     container_name: node_red
     environment:
       - TZ=${TIMEZONE}
+      # emon-node-red (private) on main: sites/harvey-farm/ is this site's userDir, flows and
+      # packages; settings.js and entrypoint.sh are shared (emon_live DESIGN 4.6)
+      - NODE_RED_SITE=harvey-farm
     entrypoint: /data/entrypoint.sh
     ports:
       - "1880:1880"
