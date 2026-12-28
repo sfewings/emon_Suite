@@ -36,8 +36,8 @@ files and the git history.
 
 ## Where it is up to
 
-**28 Dec 2026: every phase is done, 0 to 4.** Left over: harvey and enchantee take the
-4c images at their next pull.
+**28 Dec 2026: every phase is done, 0 to 4.** Left over: enchantee takes the 4c images
+at its next pull (harvey took them the same day).
 New work is its own short branch from `master`, in a worktree made for it. The rest of this section is the history of how phases 1 to 3 were
 deployed, kept for the commands and the ways back.
 
@@ -1117,3 +1117,10 @@ Decided by the owner on 21 Oct 2026, for PLAN 2b:
   day; `nodeRed` deleted, `main` is the only branch). Way back: stop
   `node_red`, restore the tarball over `/share/emon-node-red`, drop `NODE_RED_SITE` (or
   leave it; the old entrypoint ignores it), start.
+- 28 Dec 2026 (over SSH): **harvey-farm on the 4c images.** Running ones tagged
+  `:pre-shims-out` (serial, mqtt_to_influx, mqtt_to_log; emon_log's was June's), emon_Suite
+  pulled to `ad9df3b`, the three pulled from Docker Hub (digests equal to the pushed ones)
+  and recreated. After 4 min: no restarts or errors, Influx points a minute as before
+  (power 150 to 174 against 168 to 174), raw log growing, envelopes and legacy topics
+  (`power/0/0` included) on the broker, the Farm page's feeds fresh. Way back: tag each
+  `:pre-shims-out` as `:latest` and recreate.
