@@ -68,7 +68,7 @@ derived:
   - id: battery/midpoint/over1V
     op: expr
     expr: "abs({derived/battery/midpoint/max}) > 1"
-    kind: count   # no default: with no mid-voltage reading it shows no data, not "healthy"
+    kind: count   # no default: with no mid-voltage reading it is not 1, so the LED stays hidden
 
   # --- Battery in and out (Battery Current, Battery power) ----------------------------
   # Named as Node-RED named them: "in" is pulseIn, "out" is pulseOut, and power above 0

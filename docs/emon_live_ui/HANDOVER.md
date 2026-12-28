@@ -205,13 +205,18 @@ Node-RED is `/share/emon-node-red` on branch `harvey-farm`, with uncommitted flo
 `EMON_SKIP_UNUSED=0` so the legacy topics are unchanged), Mosquitto persistence, and
 emon_live with the Farm page beside Node-RED's dashboard.
 
+**Deployed 28 Dec 2026** (steps 1 to 3 and 5; step 4 does not apply). The page is
+http://100.70.138.43:5003/ over Tailscale. harvey.fewings.org has never worked: harvey's
+nginx is not running, and the only outside route is the Tailscale funnel
+(https://raspberrypi-harvey.tail88018e.ts.net/) to Grafana. Making the page reachable
+from outside is for later (owner).
+
 1. **Before anything, on harvey**: `cd /share/emon_Suite && git status && git log
    --oneline -1`. Expect `master`, clean but for `python/pyEmon/dist/pyemonlib-0.1.0.tar.gz`
    (untracked, harmless). Keep the way back:
    ```bash
    for i in emon_serial_to_mqtt emon_mqtt_to_influx; do
      docker tag sfewings32/$i:latest sfewings32/$i:pre-live-ui; done
-   cp /etc/nginx/sites-available/default /home/pi/nginx_default_before_live
    ```
 2. **The emon_live image** is pushed to Docker Hub from shannstainable (arm64), as the
    other `sfewings32` images are.
@@ -225,17 +230,21 @@ emon_live with the Farm page beside Node-RED's dashboard.
    ```
    The pull changes nothing else a container reads: `provisioning/harvey-farm` was
    unchanged on `master` from June to this branch.
-4. **nginx**: a `location /live/` block as shannstainable's (prefix stripped, `/live` 301
-   to `/live/`), in harvey's `/etc/nginx/sites-available/default`; `sudo nginx -t`,
-   reload. The root stays Node-RED's dashboard while both run.
+   **The `mqtt` container owns `mosquitto-config/` (uid 1883)**, on harvey and on
+   shannstainable, so a pull that changes `mosquitto.conf` fails part way ("unable to
+   unlink ... Permission denied") and leaves a half-updated tree. On harvey: `sudo chown
+   pi:pi` the folder and the file, then `git reset --hard <the target commit>`. The broker
+   takes them back on its next start, so expect this on every such pull.
+4. **nginx**: not done, as harvey has no working reverse proxy (above). When it has one, a
+   `location /live/` block as shannstainable's (prefix stripped, `/live` 301 to `/live/`).
 5. **Check**: `emon/config` and `emon/#` retained; `curl localhost:5003/api/state`; the
    linter against the broker, `python ui/tools/lint_pages.py
    provisioning/harvey-farm/emon-ui --broker localhost` (expect the silent nodes listed
-   as missing); https://harvey.fewings.org/live/ on a phone; Node-RED's dashboard and
+   as missing); http://100.70.138.43:5003/ on a phone; Node-RED's dashboard and
    Grafana as before; Influx points per minute as before.
 
 Way back: tag each `:pre-live-ui` as `:latest`, `docker compose up -d --no-deps
-emon_serial_to_mqtt emon_mqtt_to_influx`, `docker rm -f emon_live`, the nginx backup.
+emon_serial_to_mqtt emon_mqtt_to_influx`, `docker rm -f emon_live`.
 Persistence is harmless to leave on.
 
 ## Checking the Energy page at shannstainable (PLAN 2f)
@@ -1038,3 +1047,16 @@ Decided by the owner on 21 Oct 2026, for PLAN 2b:
   `emon_live`, `EMON_SKIP_UNUSED=0` on emon_serial (harvey's Node-RED reads channels 0, 3
   and 4, named Unused), Mosquitto persistence (checked in a throwaway broker). Steps in
   "Deploying emon_live at harvey-farm".
+- 28 Dec 2026 (shannstainable Pi, over SSH): **emon_live deployed at harvey-farm**. Images
+  tagged `:pre-live-ui` (emon_serial ebc3a2ecb248, emon_influx bce231e2ab39);
+  `sfewings32/emon_live:latest` pushed. `git pull` stopped part way on the 1883-owned
+  `mosquitto.conf`; chowned, reset hard to `436d4c1`, clean. emon_serial, emon_influx and
+  emon_live recreated, mqtt restarted. emon_live replayed 46,938 readings into 6 derived
+  feeds. `emon/config` retained; envelopes and `emon/derived/*` publish; the legacy topics
+  are unchanged, `power/0/0`, `/3` and `/4` included. Influx points a minute as before
+  (power and pulse 174, rssi 31), no write errors. The linter against the broker lists only
+  the silent nodes (battery, tanks, Office, Upstairs) and air, which reports every 5
+  minutes and was seen on `emon/air/0/...` straight after. Page checked headless at 390
+  and 1280 px: Power, Rain, Temperature and Air live, the silent tiles greyed "no data".
+  The Batteries LED read "healthy" with no data, so its off label is now empty (hidden
+  until mid-voltage passes 1 V), as at shannstainable. nginx not done (see the section).

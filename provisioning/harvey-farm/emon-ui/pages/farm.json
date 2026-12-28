@@ -23,7 +23,7 @@
         {"feed": "derived/battery/out/to9am", "label": "Out to 9am", "unit": "Wh", "decimals": 0}
       ],
       "leds": [
-        {"feed": "derived/battery/midpoint/over1V", "on": "mid-voltage over 1 V", "off": "healthy", "bad": true}
+        {"feed": "derived/battery/midpoint/over1V", "on": "mid-voltage over 1 V", "off": "", "bad": true}
       ],
       "lines": ["Worst mid-voltage today {derived/battery/midpoint/max|2} V"]
     },
