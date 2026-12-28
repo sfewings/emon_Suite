@@ -130,8 +130,10 @@ If hosting on *.fewings.org subdomain
 	Set up renewal every 40 days by placing /etc/letsencrypt/renewal/shannstainable.fewings.org.conf
 	Maybe required?? install sudo apt-get install python3-certbot-nginx
 	Add this to the crontab file. Run crontab -e 
-	# run the certbot renewal on the 1st day of each month. Be sure to start and stop nginx so certbot can use port 80
-	* * * 1 * certbot renew --pre-hook "service nginx stop" --post-hook "service nginx start"
+	# run the certbot renewal at 3am on the 1st day of each month. Be sure to start and stop nginx so certbot can use port 80
+	0 3 1 * * sudo certbot renew --pre-hook "service nginx stop" --post-hook "service nginx start"
+	(The fields are minute, hour, day of month, month, day of week. "* * * 1 *", used until
+	Dec 2026, meant every minute of every day in January.)
 
 22. Auto DNS shannstainable.fewings.org (or harvey.fewings.org)
 	The site's public IP is sent to mike.fewings.org/dyndns.php, which updates its DNS name.
