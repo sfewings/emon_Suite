@@ -3,7 +3,9 @@ import datetime
 import time
 import os
 import yaml
-from pyemonlib import emon_mqtt
+import paho.mqtt.client as mqtt
+from pyemonlib.emon_settings import EmonSettings
+from pyemonlib.sink_mqtt import MqttSink
 from gpsdclient import GPSDClient   #pip install gpsdclient
 
 def log_message(logPath, msg):
@@ -34,7 +36,8 @@ if __name__ == '__main__':
     settingsFile = open(args.settingsPath, 'r')
     settings = yaml.full_load(settingsFile)
 
-    emonMQTT = emon_mqtt.emon_mqtt(mqtt_server=mqttServer, mqtt_port = 1883, settingsPath=args.settingsPath)
+    emonMQTT = MqttSink(mqtt.Client(), settings=EmonSettings(args.settingsPath))
+    emonMQTT.start(mqttServer, 1883)
 
     numSatellites = 0   #update from SKY class and transmit as our RSSI !
     with GPSDClient(host="127.0.0.1") as client:
@@ -51,5 +54,5 @@ if __name__ == '__main__':
             if( lat == 'n/a' or lon == 'n/a' or track == 'n/a' or speed == 'n/a'):
                 continue
             buf = f"gps,{nodeNumber},{lat:.7f},{lon:.7f},{track:.2f},{speed:.2f}:{numSatellites}"
-            emonMQTT.process_line(buf)
+            emonMQTT.publish_line(buf)
             print(buf)

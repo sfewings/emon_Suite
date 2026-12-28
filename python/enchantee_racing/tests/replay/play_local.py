@@ -8,7 +8,7 @@ This is the light-weight sibling of replay.py, for a laptop with nothing on it b
 and Flask: no Docker, no MQTT broker, no compiled pyemonlib. It runs the app in this
 process and feeds the store directly, through mqtt_client.handle_message, so every reading
 takes exactly the path it takes off the boat's broker. What it does not exercise is the
-part replay.py exists to cover: the C++ log parse, emon_mqtt's topic mapping and the broker
+part replay.py exists to cover: the C++ log parse, pyemonlib's topic mapping and the broker
 itself (README.md, "Checking the replay actually landed"). Use replay.py for that; use this
 to look at the screens.
 
@@ -19,7 +19,7 @@ The log lines are parsed here in Python, in the field order EmonShared.cpp print
     mwv,subnode,windSpeed,windDirection,temperature
     svc,subnode,motorTemperature,controllerTemperature,capVoltage,batteryCurrent,rpm
 
-and published to the topics pyemonlib/emon_mqtt.py would publish them on, in the same
+and published to the topics pyemonlib's MqttSink would publish them on, in the same
 order (course and speed before the combined position, so the engine sees them together).
 
 Timing is scheduled against the first record replayed, as replay.py does, so it does not
@@ -61,7 +61,7 @@ def _numbers(fields, count):
 
 
 def messages(kind, fields):
-    """(topic, payload) pairs for one record, as emon_mqtt would publish them."""
+    """(topic, payload) pairs for one record, as MqttSink would publish them."""
     sub = int(fields[0])
     if kind == "gps":
         lat, lon, course, speed = _numbers(fields[1:], 4)

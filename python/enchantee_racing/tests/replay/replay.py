@@ -8,7 +8,7 @@ only honest way to find out. This is the tool that gets a recording onto the bro
     python tests/replay/replay.py tests/data/20260913_Frostbite_1.TXT --speed 4
     python app.py --broker localhost            # in another terminal
 
-Publishing goes through pyemonlib's own emon_mqtt.process_line, not a reimplementation
+Publishing goes through pyemonlib's own MqttSink.publish_line, not a reimplementation
 of it, so every topic and payload is byte-for-byte what the boat puts on the broker,
 gps/position/0 included. The parsing is the same C++ EmonSerial the boat firmware uses.
 If the topic mapping ever changes, replay changes with it and nothing here needs
@@ -72,7 +72,7 @@ this replay has no business inventing, so they are skipped by default and counte
 Pass --types all to put the whole log on the broker."""
 
 
-def import_emon_mqtt():
+def import_sink_mqtt():
     """Import pyemonlib: Python from the source tree, C++ extension from the build tree.
 
     pyemonlib.emonSuite is a pybind11 extension that is not in the source directory and
@@ -100,8 +100,8 @@ def import_emon_mqtt():
             % (tag, PYTHON_DIR / "pyEmon" / "build", PYTHON_DIR / "pyEmon")
         )
 
-    from pyemonlib import emon_mqtt
-    return emon_mqtt
+    from pyemonlib import emon_settings, sink_mqtt
+    return emon_settings, sink_mqtt
 
 
 def parse_clock(text):
@@ -113,7 +113,7 @@ def parse_clock(text):
 def records(path, start=None, stop=None):
     """Yield (timestamp, device_line) per usable line.
 
-    device_line is what the boat's serial receiver would have handed to emon_mqtt:
+    device_line is what the boat's serial receiver would have handed to publish_line:
     everything after the timestamp, e.g. "gps,0,-32.0013,115.8093,299.25,0.07".
     """
     with open(path, "r", encoding="utf-8", errors="replace") as handle:
@@ -182,7 +182,7 @@ def replay(emon, path, speed, start, stop, progress_s, types=RACING_TYPES):
     next_report = progress_s
 
     for stamp, device in records(path, start, stop):
-        # emon_mqtt strips trailing digits off the record name, so temp1 is a temp
+        # publish_line strips trailing digits off the record name, so temp1 is a temp
         # record. Match the same way or the filter misses them.
         kind = device.split(",", 1)[0].rstrip("0123456789")
         if types is not None and kind not in types:
@@ -200,7 +200,7 @@ def replay(emon, path, speed, start, stop, progress_s, types=RACING_TYPES):
             time.sleep(behind)
 
         try:
-            emon.process_line(device)
+            emon.publish_line(device)
             sent += 1
         except Exception as exc:  # a bad record must not end the replay
             reason = "%s: %s" % (kind, str(exc).split(" in line:")[0])
@@ -257,10 +257,11 @@ def main(argv=None):
         summarise(args.file, args.start, args.stop)
         return 0
 
-    emon_mqtt = import_emon_mqtt()
+    emon_settings, sink_mqtt = import_sink_mqtt()
+    import paho.mqtt.client as mqtt
     try:
-        emon = emon_mqtt.emon_mqtt(mqtt_server=args.broker, mqtt_port=args.port,
-                                   settingsPath=args.settings)
+        emon = sink_mqtt.MqttSink(mqtt.Client(), settings=emon_settings.EmonSettings(args.settings))
+        emon.start(args.broker, args.port)
     except Exception as exc:
         raise SystemExit(
             "cannot reach the broker at %s:%d (%s).\n"
@@ -281,8 +282,7 @@ def drain(emon):
     """Give paho time to put the last publishes on the wire, then close tidily."""
     time.sleep(DRAIN_S)
     try:
-        emon.mqttClient.loop_stop()
-        emon.mqttClient.disconnect()
+        emon.stop()
     except Exception:
         pass
 

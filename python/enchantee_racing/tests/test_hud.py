@@ -268,7 +268,7 @@ def test_one_subscription_carries_every_reading():
 
 
 def test_a_position_fix_is_parsed_and_stored():
-    """The payload exactly as pyemonlib.emon_mqtt.gpsMessage publishes it."""
+    """The payload exactly as pyemonlib's gps decoder (emon_decoder) publishes it."""
     s, _ = _store()
     payload = b'{"lat":-32.0039101,"lon":115.8137589,"ts":1787132108}'
     assert feed(s, "gps/position/0", payload) is True

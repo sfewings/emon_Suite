@@ -266,9 +266,12 @@ Done when: a day's sailing on the new pages. Way back: restore the nginx `/` loc
 - [ ] Move each site's flows to `provisioning/<site>/node-red/flows.json`; shared
       `settings.js` takes `flowFile` from the environment; drop dashboard packages;
       archive the per-site `emon-node-red` branches (DESIGN 4.6).
-- [ ] Update the runners to use decoder and sinks directly; delete the `emon_mqtt.py`
+- [x] Update the runners to use decoder and sinks directly; delete the `emon_mqtt.py`
       and `emon_influx.py` shims (DESIGN D4). Only after `replay.py` in the race app has
-      moved too, or been given its own shim.
+      moved too, or been given its own shim. **Done 28 Dec 2026** (shannstainable Pi): the
+      shims' glue moved into the sinks (`publish_line`, `write_line`); runners, replay.py
+      and A/B tools moved; wheel rebuilt; images A/B'd identical to the running ones
+      (HANDOVER session log). Deployed: see HANDOVER.
 
 ---
 

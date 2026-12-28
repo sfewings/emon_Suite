@@ -2,7 +2,6 @@ import argparse
 import datetime
 import pytz
 from pathlib import Path
-from pyemonlib import emon_influx
 import paho.mqtt.client as mqtt
 
 # The callback function of connection

@@ -4,7 +4,9 @@ import time
 import serial
 import os
 import yaml
-from pyemonlib import emon_mqtt
+import paho.mqtt.client as mqtt
+from pyemonlib.emon_settings import EmonSettings
+from pyemonlib.sink_mqtt import MqttSink
 
 import queue
 import threading
@@ -53,7 +55,8 @@ if __name__ == "__main__":
         nodes.append(key)
     nodes.append('base')
 
-    emonMQTT = emon_mqtt.emon_mqtt(mqtt_server=mqttServer, mqtt_port = 1883, settingsPath=args.settingsPath)
+    emonMQTT = MqttSink(mqtt.Client(), settings=EmonSettings(args.settingsPath))
+    emonMQTT.start(mqttServer, 1883)
 
     lastSentTimeUpdate = datetime.datetime.now()
     lastReceivedDataPacket = datetime.datetime.now()
@@ -78,7 +81,7 @@ if __name__ == "__main__":
                     if(RSSIvalue!=0):
                         line = f"{line}:{RSSIvalue}"
                     try:
-                        emonMQTT.process_line(line)
+                        emonMQTT.publish_line(line)
                     except Exception as e:
                         writeLog(logPath, f"Error processing line: {e}")
                     #writeLog(logPath, line)

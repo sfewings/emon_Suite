@@ -162,6 +162,13 @@ pyemonlib/
   emon_influx.py       SHIM during migration, then deleted.
 ```
 
+**As built (PLAN 4c, 28 Dec 2026).** The shims are gone. What they added to decode and
+sink moved into the sinks rather than into each runner: `MqttSink(client, settings=)`
+with `start()`, `on_connect` and `publish_line(line)` (settings reload, the line checks,
+emon/config, the EmonLog copy), and `InfluxSink(write_api, settings=)` with
+`write_line(time, line)` and `sink_influx.connect(url, batch)`. sink_mqtt still imports
+nothing from paho.
+
 `Reading` fields: `node, sub, field, value, unit, kind, idx, group, name, t, rssi`
 (see `emon_feed.Reading`).
 

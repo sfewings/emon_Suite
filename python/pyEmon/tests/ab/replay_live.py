@@ -14,12 +14,25 @@ import sys
 import time
 from datetime import datetime
 
-from pyemonlib import emon_mqtt
+
+def open_bridge(broker, settings_path):
+    """(publish_line, stop) from this image's pyemonlib: MqttSink since PLAN 4c, the
+    emon_mqtt class before it, so the same script drives an old image and a new one."""
+    from pyemonlib import sink_mqtt
+    if hasattr(sink_mqtt.MqttSink, "publish_line"):
+        import paho.mqtt.client as mqtt
+        from pyemonlib.emon_settings import EmonSettings
+        sink = sink_mqtt.MqttSink(mqtt.Client(), settings=EmonSettings(settings_path))
+        sink.start(broker, 1883)
+        return sink.publish_line, sink.stop
+    from pyemonlib import emon_mqtt
+    m = emon_mqtt.emon_mqtt(mqtt_server=broker, mqtt_port=1883, settingsPath=settings_path)
+    return m.process_line, lambda: (m.mqttClient.loop_stop(), m.mqttClient.disconnect())
 
 broker, settings_path, path = sys.argv[1:4]
 speed = float(sys.argv[4]) if len(sys.argv) > 4 else 1.0
 passes = int(sys.argv[5]) if len(sys.argv) > 5 else 0
-m = emon_mqtt.emon_mqtt(mqtt_server=broker, mqtt_port=1883, settingsPath=settings_path)
+publish_line, stop = open_bridge(broker, settings_path)
 time.sleep(1)
 stamp = re.compile(r'^(\d\d/\d\d/\d{4} \d\d:\d\d:\d\d),')
 lines = []
@@ -36,11 +49,10 @@ while passes == 0 or done < passes:
         if wait > 0:
             time.sleep(wait)
         try:
-            m.process_line(line)
+            publish_line(line)
         except Exception as e:
             print(f"Error processing line: {e}", flush=True)
     done += 1
     print(f"pass {done} done", flush=True)
 time.sleep(3)   # let paho send what is queued
-m.mqttClient.loop_stop()
-m.mqttClient.disconnect()
+stop()

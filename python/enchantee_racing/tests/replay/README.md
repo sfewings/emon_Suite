@@ -46,7 +46,7 @@ at the laptop's address, and Ctrl+C stops it. On Windows, `py` may be the Python
 It runs the app in its own process and feeds the store through
 `mqtt_client.handle_message`, parsing the log in Python in EmonShared's field order, so
 `crosscheck.py --url http://127.0.0.1:5002/api/state` agrees with it field for field. What it
-skips is what replay.py is for: the C++ parse, emon_mqtt and the broker. The same 4x
+skips is what replay.py is for: the C++ parse, pyemonlib's decoder and the broker. The same 4x
 limit applies if the race engine is being watched.
 
 ## On the boat's Pi, beside the provisioned stack
@@ -183,7 +183,7 @@ python tests/replay/crosscheck.py tests/data/20260913_Frostbite_1.TXT --at 13:22
 
 `crosscheck.py` finds the last record of each kind before the cutoff and asserts the app
 is carrying exactly those numbers, the TWA and AWA derivations and the position fix
-included. It covers the log file, the C++ `EmonSerial` parse, `emon_mqtt`'s topic
+included. It covers the log file, the C++ `EmonSerial` parse, pyemonlib's topic
 mapping, mosquitto, the subscription, `store.derive` and the served JSON in one command.
 
 It defaults to `/api/state`, which carries position; `--url .../hud/data` checks the HUD
@@ -193,7 +193,7 @@ keeps the exact shape the Node-RED flow served so the two can be compared field 
 ## Why not emonCSVToMQTT.py
 
 `python/emonCSVToMQTT.py` does this job for the whole emon suite and works. `replay.py`
-publishes through the same `emon_mqtt.process_line`, so the topics and payloads are
+publishes through the same `MqttSink.publish_line`, so the topics and payloads are
 identical, and differs in three ways that matter for a race:
 
 - **Timing is scheduled against the first record** rather than slept per line.
@@ -220,7 +220,7 @@ cd python/pyEmon && pip install -e .
 
 Taking the Python from source and only the compiled part from the build tree is
 deliberate: putting the whole build tree on the path would silently use a stale
-`emon_mqtt.py` the day someone edits it without rebuilding.
+`sink_mqtt.py` or `emon_decoder.py` the day someone edits one without rebuilding.
 
 ## emon_config
 
