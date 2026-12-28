@@ -341,6 +341,15 @@ phase, each site's flows move to `provisioning/<site>/node-red/flows.json`, `flo
 read from an environment variable in a shared `settings.js`, the dashboard packages are
 dropped, and the per-site branches of `emon-node-red` are archived.
 
+**As built (PLAN 4b, 28 Dec 2026).** The flows did not move into emon_Suite: it is public,
+and the flows hold email addresses and credentials whose key is in `settings.js`. They
+stay in the private `emon-node-red`, now one branch, `main`, with `sites/<site>/` as each
+site's userDir (flows, credentials, package.json; Node-RED's own state untracked beside
+them), chosen by `NODE_RED_SITE` in the site's compose file, and a shared `settings.js` and
+`entrypoint.sh`. `flowFile` comes from `FLOWS`, the variable the Node-RED image already
+passes on its command line. shannstainable has no dashboard packages; harvey keeps its
+dashboard until its owner retires it. The old branches are `archive/<branch>` tags.
+
 ---
 
 ## 5. Naming feeds

@@ -263,9 +263,13 @@ Done when: a day's sailing on the new pages. Way back: restore the nginx `/` loc
       harvey's Influx and Node-RED; deployed, http://100.70.138.43:5003/ over Tailscale):
       HANDOVER, "Deploying emon_live at harvey-farm". It runs beside Node-RED's dashboard
       until the owner retires it. No nginx: harvey.fewings.org has no working proxy (later).
-- [ ] Move each site's flows to `provisioning/<site>/node-red/flows.json`; shared
+- [x] Move each site's flows to `provisioning/<site>/node-red/flows.json`; shared
       `settings.js` takes `flowFile` from the environment; drop dashboard packages;
-      archive the per-site `emon-node-red` branches (DESIGN 4.6).
+      archive the per-site `emon-node-red` branches (DESIGN 4.6). **Done 28 Dec 2026**,
+      with the flows in the private emon-node-red, `sites/<site>/`, not in public
+      emon_Suite (owner; DESIGN 4.6 as built). Dashboard dropped at shannstainable;
+      harvey keeps its own until the owner retires it. `nodeRed` waits on GitHub's default
+      branch being switched to `main`.
 - [x] Update the runners to use decoder and sinks directly; delete the `emon_mqtt.py`
       and `emon_influx.py` shims (DESIGN D4). Only after `replay.py` in the race app has
       moved too, or been given its own shim. **Done 28 Dec 2026** (shannstainable Pi): the
