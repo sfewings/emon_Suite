@@ -1,0 +1,90 @@
+# harvey-farm derived feeds (emon_live, DESIGN 6.3; operators in python/emon_live/derived.py).
+#
+# Ported from harvey's Node-RED Instant data tab (emon-node-red, branch harvey-farm; the
+# live flows of 28 Dec 2026), for the nodes the owner keeps: disp 0,1,3, wtr 0,1, pulse 0,
+# bat 0, air 0, rain 0 (owner, 28 Dec 2026). Shaped as shannstainable's derived.yml, which
+# was ported from the same original. Month and year rain come from Influx, not Node-RED's
+# text files, as at shannstainable.
+#
+# Pulse counters are already Wh (the nodes apply pN_wPerPulse), as Node-RED assumed.
+# On 28 Dec 2026 the water tanks and the battery monitor had not reported for months:
+# their entries are here so they work again, with no change, when the nodes do.
+
+# Where each input lives in Influx (measurement, sensor tag), so a restart replays today.
+influx:
+  Power board / Produced (pulse):            pulse pulse/0/1
+  Power board / Consumed (pulse):            pulse pulse/0/2
+  Garden water tank / Water Used:            water water/flowCount/0/0
+  Green water tank / Green tank:             water water/flowCount/1/0
+  Garden water tank / Tank water height:     tank water/height/0/0
+  Green water tank / Green tank water height: tank water/height/1/0
+  Battery monitor / Bank 1:                  power battery/power/0/0
+  Rain gauge / rain:                         rain rain
+  Battery monitor / Battery:                 voltage battery/voltage/0/0
+  Battery monitor / Mid-voltage:             voltage battery/voltage/1/0
+  Battery monitor / Bank 1 (pulseIn):        pulse battery/pulseIn/0/0
+  Battery monitor / Bank 1 (pulseOut):       pulse battery/pulseOut/0/0
+
+derived:
+  # --- Energy today (Accumulate daily usage) ------------------------------------------
+  # Node-RED's "Solar Total" also added two inverters' integrated PV; harvey's inverters
+  # are not kept (owner), so produced is the power board's Produced channel alone.
+  - {id: produced/today, op: daily_delta, feed: Power board / Produced (pulse), unit: Wh}
+  - {id: consumed/today, op: daily_delta, feed: Power board / Consumed (pulse), unit: Wh}
+
+  # --- Water used today (Accumulate daily water usage) --------------------------------
+  # Node-RED's "Green Tank" and "Top Tank" litres: wtr 1 and wtr 0.
+  - {id: water/green/today, op: daily_delta, feed: Green water tank / Green tank,  unit: L, kind: volume, decimals: 0}
+  - {id: water/top/today,   op: daily_delta, feed: Garden water tank / Water Used, unit: L, kind: volume, decimals: 0}
+
+  # --- Rain (Calculat D,M,Y rainfalls). The gauge's envelope is already mm. -----------
+  - {id: rain/today,    op: daily_delta, feed: Rain gauge / rain, unit: mm, kind: rain, decimals: 1}
+  - {id: rain/since9am, op: daily_delta, feed: Rain gauge / rain, reset: "09:00", unit: mm, kind: rain, decimals: 1}
+  - {id: rain/month,    op: daily_delta, feed: Rain gauge / rain, reset: month, unit: mm, kind: rain, decimals: 1}
+  - {id: rain/year,     op: daily_delta, feed: Rain gauge / rain, reset: year,  unit: mm, kind: rain, decimals: 1}
+
+  # --- Water tanks (Calculate Rain water details, one function each) ------------------
+  # Green tank (wtr 1): 460 mm is empty, 2340 mm full. Top tank (wtr 0): 100 mm empty,
+  # 2050 mm full. Node-RED showed "Empty" below the empty mark; this gives 0 %. Its
+  # days remaining used a fixed 90 mm a day (no rolling average at harvey), so it is
+  # left out rather than carried over as a constant.
+  - id: tank/green/percent
+    op: expr
+    expr: "max(0, round(({Green water tank / Green tank water height} - 460) / (2340 - 460) * 100))"
+    unit: "%"
+    kind: level
+  - id: tank/top/percent
+    op: expr
+    expr: "max(0, round(({Garden water tank / Tank water height} - 100) / (2050 - 100) * 100))"
+    unit: "%"
+    kind: level
+
+  # --- Battery voltages (Battery Voltage) ---------------------------------------------
+  - {id: battery/rail/max, op: daily_max, feed: Battery monitor / Battery, unit: V, kind: voltage}
+  - {id: battery/rail/min, op: daily_min, feed: Battery monitor / Battery, unit: V, kind: voltage}
+  # Node-RED's "Battery Health": "Healthy" unless the day's largest mid-voltage reading
+  # is over 1 V in magnitude. Here 1 when it is, 0 when healthy.
+  - {id: battery/midpoint/max, op: daily_max, feed: Battery monitor / Mid-voltage, abs: true, ignore_zero: true, unit: V, kind: voltage, decimals: 3}
+  - id: battery/midpoint/over1V
+    op: expr
+    expr: "abs({derived/battery/midpoint/max}) > 1"
+    kind: count   # no default: with no mid-voltage reading it shows no data, not "healthy"
+
+  # --- Battery in and out (Battery Current, Battery power) ----------------------------
+  # Named as Node-RED named them: "in" is pulseIn, "out" is pulseOut, and power above 0
+  # is in. At shannstainable the monitors proved to count discharge on pulseIn, so
+  # Node-RED had in and out swapped there; harvey's has not been checked against a
+  # reading, as the monitor was silent when this was written.
+  - {id: battery/in/today,  op: daily_delta, feed: Battery monitor / Bank 1 (pulseIn),  unit: Wh}
+  - {id: battery/out/today, op: daily_delta, feed: Battery monitor / Bank 1 (pulseOut), unit: Wh}
+  - {id: battery/out/to9am, op: window_delta, feed: Battery monitor / Bank 1 (pulseOut), end: "09:00", unit: Wh}
+  - id: battery/power/in
+    op: expr
+    expr: "max(0, {Battery monitor / Bank 1})"
+    unit: W
+    kind: power
+  - id: battery/power/out
+    op: expr
+    expr: "max(0, -{Battery monitor / Bank 1})"
+    unit: W
+    kind: power

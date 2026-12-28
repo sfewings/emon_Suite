@@ -192,6 +192,52 @@ shannstainable; the nginx file and launcher are installed from it by hand.
    `/hud`, `/race/`, `/events/`, `/nodered/ui/`. PLAN 3 is done after a day's sailing on
    the new pages; then Node-RED's dashboard can go.
 
+## Deploying emon_live at harvey-farm (PLAN 4a)
+
+Prepared on shannstainable, 28 Dec 2026. harvey (`raspberrypi-harvey`, Tailscale
+100.70.138.43, aarch64; shannstainable's `pi` key is authorised there) runs `master` in
+`/share/emon_Suite` from `provisioning/harvey-farm`; on 28 Dec it was at `88f9898` (15 Jun
+2026), 401 commits behind, with June images that publish no envelopes. emon_Suite's
+`harvey-farm` branch is history: harvey does not run it, and its one shared-code change
+(the inverter's `inv3` pulse) is on `master`, written to Influx the same way. Its
+Node-RED is `/share/emon-node-red` on branch `harvey-farm`, with uncommitted flow changes
+(4b). What the deploy brings: phase 1 (envelopes and `emon/config`, retained, with
+`EMON_SKIP_UNUSED=0` so the legacy topics are unchanged), Mosquitto persistence, and
+emon_live with the Farm page beside Node-RED's dashboard.
+
+1. **Before anything, on harvey**: `cd /share/emon_Suite && git status && git log
+   --oneline -1`. Expect `master`, clean but for `python/pyEmon/dist/pyemonlib-0.1.0.tar.gz`
+   (untracked, harmless). Keep the way back:
+   ```bash
+   for i in emon_serial_to_mqtt emon_mqtt_to_influx; do
+     docker tag sfewings32/$i:latest sfewings32/$i:pre-live-ui; done
+   cp /etc/nginx/sites-available/default /home/pi/nginx_default_before_live
+   ```
+2. **The emon_live image** is pushed to Docker Hub from shannstainable (arm64), as the
+   other `sfewings32` images are.
+3. **Pull and recreate**, on harvey:
+   ```bash
+   cd /share/emon_Suite && git pull --ff-only
+   cd provisioning/harvey-farm
+   docker compose pull emon_serial_to_mqtt emon_mqtt_to_influx emon_live
+   docker compose up -d --no-deps emon_serial_to_mqtt emon_mqtt_to_influx emon_live
+   docker restart mqtt            # loads persistence; clients reconnect
+   ```
+   The pull changes nothing else a container reads: `provisioning/harvey-farm` was
+   unchanged on `master` from June to this branch.
+4. **nginx**: a `location /live/` block as shannstainable's (prefix stripped, `/live` 301
+   to `/live/`), in harvey's `/etc/nginx/sites-available/default`; `sudo nginx -t`,
+   reload. The root stays Node-RED's dashboard while both run.
+5. **Check**: `emon/config` and `emon/#` retained; `curl localhost:5003/api/state`; the
+   linter against the broker, `python ui/tools/lint_pages.py
+   provisioning/harvey-farm/emon-ui --broker localhost` (expect the silent nodes listed
+   as missing); https://harvey.fewings.org/live/ on a phone; Node-RED's dashboard and
+   Grafana as before; Influx points per minute as before.
+
+Way back: tag each `:pre-live-ui` as `:latest`, `docker compose up -d --no-deps
+emon_serial_to_mqtt emon_mqtt_to_influx`, `docker rm -f emon_live`, the nginx backup.
+Persistence is harmless to leave on.
+
 ## Checking the Energy page at shannstainable (PLAN 2f)
 
 Written on the Windows laptop on 29 Oct 2026, where none of it could be run: `lint_pages.py`
@@ -972,3 +1018,23 @@ Decided by the owner on 21 Oct 2026, for PLAN 2b:
   sample envelopes and a read-only emon_live on 5006, both removed after. An `emon_live`
   service in its compose file, `INFLUX_URL=none`. A future office deployment needs an
   armv7 `emon_live` image (`build.sh -p arm32`). Next: 4a harvey-farm.
+- **2026-12-28, shannstainable Pi. PLAN 4a, harvey-farm prepared** (owner; not yet
+  deployed). shannstainable's `pi` key authorised on harvey by the owner. Surveyed
+  read-only: harvey runs `master` (`88f9898`) from `provisioning/harvey-farm`, June images,
+  no broker persistence; of its config's nodes only the power board, rain gauge, Kitchen
+  display and Outside air sensor reported in 30 days. Owner: keep disp 0,1,3, wtr 0,1,
+  pulse 0, bat 0, air 0, rain 0; include the silent ones (greyed until they report);
+  weather station (`pantech` JSON topic) later; push emon_live to Docker Hub.
+  `provisioning/harvey-farm/emon-ui/`: Farm page (Power, Batteries, Rain, Temperature,
+  Green and Top tanks, Air outside) and `derived.yml` (19 feeds) ported from harvey's
+  live Instant data flows: tank limits 460-2340 mm (green) and 100-2050 mm (top);
+  Node-RED's days remaining (a fixed 90 mm a day) left out; produced is the power board
+  alone (the inverters are not kept). Names pinned in `tests/data/harvey_farm_feeds.txt`
+  from decoding sample lines (a `wtr3` line's sensor count packs flows in the low nibble
+  and heights in the high one: 17 is one of each). A read-only emon_live here, seeded from
+  harvey's Influx and on its broker (client id `emon-live-view-5007`, no publish), gave
+  today's figures equal to harvey's Node-RED context: consumed 0, produced 0, rain 0 /
+  8.8 / 640.8 mm. The power board's two counters stood still all day at 0 W. Compose:
+  `emon_live`, `EMON_SKIP_UNUSED=0` on emon_serial (harvey's Node-RED reads channels 0, 3
+  and 4, named Unused), Mosquitto persistence (checked in a throwaway broker). Steps in
+  "Deploying emon_live at harvey-farm".

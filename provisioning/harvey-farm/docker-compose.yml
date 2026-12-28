@@ -76,6 +76,10 @@ services:
       - SERIAL_PORT=/dev/ttyUSB0
       - MQTT_IP=mqtt
       - TZ=${TIMEZONE}
+      # Keep the legacy topics of channels named Unused (docs/emon_live_ui, DESIGN 4.2):
+      # harvey's Node-RED reads power-board channels 0, 3 and 4, which emon_config names
+      # Unused, so stopping them would change what its flows and daily email see.
+      - EMON_SKIP_UNUSED=0
     volumes:
       - ./emon_config:/data
       - /share/Output:/share/Output
@@ -107,6 +111,27 @@ services:
     environment:
       - MQTT_IP=mqtt
       - INFLUX_IP=influxdb
+    depends_on:
+      - influxdb
+      - mosquitto
+    restart: always
+
+  # emon_live, the live pages (docs/emon_live_ui, PLAN 4a): pages and derived.yml in
+  # ./emon-ui, publishing emon/derived/..., seeded from Influx after a restart.
+  emon_live:
+    image: sfewings32/emon_live:latest
+    container_name: emon_live
+    ports:
+      - 5003:5003
+    volumes:
+      - ../../python:/python:ro
+      - ../../ui:/ui:ro
+      - ./emon-ui:/site:ro
+    environment:
+      - MQTT_IP=mqtt
+      - INFLUX_URL=http://influxdb:8086
+      - PUBLISH_DERIVED=1
+      - TZ=${TIMEZONE}
     depends_on:
       - influxdb
       - mosquitto
