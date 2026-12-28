@@ -11,7 +11,7 @@ gps/position/0 is the one exception, and the one topic that carries a JSON objec
 One topic with both values, because two separate topics can be sampled either side of a
 fix boundary and give a position that is half of one fix and half of the next. Near a
 mark that is a few metres; on a line-crossing test it can put the boat on the wrong side
-of the finish (DESIGN 3). It is published by pyemonlib.emon_mqtt.gpsMessage, verified
+of the finish (DESIGN 3). It is published by pyemonlib's gps decoder (emon_decoder), verified
 arriving off a replay of the 16 August 2026 Frostbite recording at about 1 Hz.
 
 The payload's ts is the receiving host's clock, not the time of the fix, as the comment

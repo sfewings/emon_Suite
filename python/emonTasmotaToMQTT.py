@@ -21,7 +21,7 @@ Each SENSOR message becomes one line, the plug in channel 0, energy as a Wh coun
 
     pulse3,<sub>,<W>,0,0,0,0,0,<Wh>,0,0,0,0,0,0[:<dBm>]
 
-and goes through emon_mqtt.process_line, as the serial and GPS bridges do, so the plug
+and goes through MqttSink.publish_line, as the serial and GPS bridges do, so the plug
 reaches the raw daily log (via EmonLog and emon_log), Influx, the legacy topics and the
 emon/... envelopes like any other node. Monitoring only: nothing is sent to the plugs.
 Topics with no 'tasmota' subnode are ignored with one warning each. emon_config is
@@ -35,7 +35,8 @@ from typing import Any, Dict, Mapping, Optional
 
 import paho.mqtt.client as mqtt
 
-from pyemonlib import emon_mqtt
+from pyemonlib.emon_settings import EmonSettings
+from pyemonlib.sink_mqtt import MqttSink
 
 CHANNELS = 6          # PULSE_MAX_SENSORS
 RSSI_MAX_AGE_S = 300  # a STATE older than this is not the plug's current signal
@@ -91,16 +92,16 @@ def state_rssi(state: Mapping) -> Optional[int]:
 
 
 class TasmotaBridge:
-    def __init__(self, emon: emon_mqtt.emon_mqtt):
-        self.emon = emon
+    def __init__(self, sink: MqttSink):
+        self.sink = sink
         self.rssi: Dict[str, tuple] = {}     # topic -> (dBm, time received)
         self.warned: set = set()
 
     def plugs(self) -> Dict[str, int]:
-        # process_line checks again, but only after the topic is looked up here.
-        if self.emon.settings_manager.check_and_reload_settings():
-            self.emon.publish_config()
-        return plug_subnodes(self.emon.settings)
+        # publish_line checks again, but only after the topic is looked up here.
+        if self.sink.settings.check_and_reload_settings():
+            self.sink.publish_current_config()
+        return plug_subnodes(self.sink.settings.get_settings())
 
     def warn_once(self, key: str, message: str) -> None:
         if key not in self.warned:
@@ -143,7 +144,7 @@ class TasmotaBridge:
         if line is None:
             self.warn_once(f"{topic}/ENERGY", f"tasmota: {topic} SENSOR has no ENERGY Power and Total; ignored")
             return
-        self.emon.process_line(line)
+        self.sink.publish_line(line)
         print(line, flush=True)
 
 
@@ -154,8 +155,10 @@ def main() -> None:
                         default="/share/config/emon_config.yml")
     args = parser.parse_args()
 
-    emon = emon_mqtt.emon_mqtt(mqtt_server=args.MQTT, mqtt_port=1883, settingsPath=args.settingsPath)
-    bridge = TasmotaBridge(emon)
+    # Publishing has its own client, as it had in emon_mqtt; `client` below listens to the plugs.
+    sink = MqttSink(mqtt.Client(mqtt.CallbackAPIVersion.VERSION2), settings=EmonSettings(args.settingsPath))
+    sink.start(args.MQTT, 1883)
+    bridge = TasmotaBridge(sink)
 
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
     client.on_connect = bridge.on_connect

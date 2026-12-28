@@ -3,7 +3,7 @@
 Run this after a replay has finished. It reads the recording, finds the last record of
 each kind at or before a given moment, and asserts that /hud/data is carrying exactly
 those values. That covers the whole chain in one go: log file, the C++ EmonSerial parse,
-emon_mqtt's topic mapping, mosquitto, the app's subscription, store.derive, and the JSON
+pyemonlib's topic mapping, mosquitto, the app's subscription, store.derive, and the JSON
 the page polls.
 
     python tests/replay/replay.py tests/data/20260913_Frostbite_1.TXT -x 120 --stop 13:22

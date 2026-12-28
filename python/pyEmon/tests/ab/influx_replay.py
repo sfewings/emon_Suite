@@ -1,4 +1,4 @@
-"""Feed recorded lines through emon_influx.process_line, as emonMQTTToInflux does, and
+"""Feed recorded lines through InfluxSink.write_line, as emonMQTTToInflux does, and
 write every Point as line protocol instead of sending it to Influx.
 
 Runs inside an emon_mqtt_to_influx image (old or new). Each line's time is its log
@@ -28,11 +28,17 @@ class FakeWriteApi:
 
 
 influxdb_client.InfluxDBClient.write_api = lambda self, *a, **k: FakeWriteApi()
-from pyemonlib import emon_influx  # noqa: E402  (after the patch)
+from pyemonlib import sink_influx  # noqa: E402  (after the patch)
 
 perth = pytz.timezone("Australia/Perth")
 fixed = perth.localize(datetime.datetime(2026, 10, 18, 12, 0, 0)).astimezone(pytz.utc)
-e = emon_influx.emon_influx(url="http://127.0.0.1:1", settingsPath=settings_path, batchProcess=False)
+if hasattr(sink_influx.InfluxSink, "write_line"):       # since PLAN 4c
+    from pyemonlib.emon_settings import EmonSettings
+    write_line = sink_influx.InfluxSink(FakeWriteApi(), settings=EmonSettings(settings_path)).write_line
+else:                                                   # the emon_influx class before it
+    from pyemonlib import emon_influx
+    write_line = emon_influx.emon_influx(url="http://127.0.0.1:1", settingsPath=settings_path,
+                                         batchProcess=False).process_line
 
 stamp = re.compile(r"^(\d\d/\d\d/\d{4} \d\d:\d\d:\d\d),")
 fed = errors = 0
@@ -49,7 +55,7 @@ for path in files:
             continue
         fed += 1
         try:
-            e.process_line(t, line)
+            write_line(t, line)
         except Exception as ex:
             errors += 1
             out.write(f"ERROR {type(ex).__name__}\n")

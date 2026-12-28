@@ -164,7 +164,7 @@ def test_heel_goes_stale_with_the_older_axis():
 def test_heel_subscribes_to_the_axis_names_emon_config_actually_gives():
     """The heel axes are named, not indexed, and the names are the boat's.
 
-    This used to pin imu/0/acc/1 and /2, because emon_mqtt names the axes by index and
+    This used to pin imu/0/acc/1 and /2, because pyemonlib named the axes by index and
     subscribing to acc/y passed every other test here while showing nothing on a replay.
     The same trap moved rather than closed: the app reads envelopes now and asks for
     'IMU Sensor / acc port-starboard', a name that exists only because emon_config says

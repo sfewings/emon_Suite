@@ -36,8 +36,9 @@ files and the git history.
 
 ## Where it is up to
 
-**28 Dec 2026: phases 0 to 3 are done; phase 4 (consolidation) is what is left**, all
-three tasks of it, at the owner's word. Each is its own short branch from `master`, in a
+**28 Dec 2026: phases 0 to 3 are done; of phase 4, harvey and office are done and 4c
+(shims removed) is merged, its images built but not yet deployed; 4b (Node-RED flows
+into the repo) is left. Each is its own short branch from `master`, in a
 worktree made for it. The rest of this section is the history of how phases 1 to 3 were
 deployed, kept for the commands and the ways back.
 
@@ -99,8 +100,8 @@ What exists, all in `python/pyEmon/`:
 |---|---|
 | `pyemonlib/emon_feed.py` | Reading, envelope, parse, Catalogue, Store, the shared maths. Stdlib only. |
 | `pyemonlib/emon_decoder.py` | `decode(line, settings) -> [Emission]` for all 18 payload types |
-| `pyemonlib/sink_mqtt.py`, `sink_influx.py` | the two sinks |
-| `pyemonlib/emon_mqtt.py`, `emon_influx.py` | now shims over the above, same interfaces |
+| `pyemonlib/sink_mqtt.py`, `sink_influx.py` | the two sinks; `MqttSink.publish_line` and `InfluxSink.write_line` take a raw line as the bridges get it |
+| (`emon_mqtt.py`, `emon_influx.py`) | shims over the above until 28 Dec 2026, then deleted (PLAN 4c) |
 | `tests/legacy/` | the old two modules verbatim: the regression oracle. Never edit. |
 | `tests/test_emon_feed.py` | 40 tests, need only pytest |
 | `tests/test_decoder_regression.py` | old vs new for every site config; skipped without the extension |
@@ -1060,3 +1061,26 @@ Decided by the owner on 21 Oct 2026, for PLAN 2b:
   and 1280 px: Power, Rain, Temperature and Air live, the silent tiles greyed "no data".
   The Batteries LED read "healthy" with no data, so its off label is now empty (hidden
   until mid-voltage passes 1 V), as at shannstainable. nginx not done (see the section).
+- 28 Dec 2026 (shannstainable Pi, worktree `emon_Suite-shims`): **PLAN 4c, the shims
+  removed.** `emon_mqtt.py` and `emon_influx.py` deleted; what they did beyond decode and
+  sink (settings reload, the line checks, emon/config at start and on reconnect, the
+  EmonLog copy) is now `MqttSink.publish_line`, `start`, `on_connect` and
+  `InfluxSink.write_line` with `sink_influx.connect`, the same code moved. Log-file parsing
+  (`process_file`) moved into `emonLogToInflux.py`, its only user. The seven runners, the
+  race app's `replay.py` and the A/B tools use the sinks (the A/B tools drive either API,
+  so they still compare against a pre-4c image). `examples_multiple_settings.py`, an
+  untested example of the old class, deleted. Tests: pyEmon 110 (the legacy regression
+  now drives the sinks), race app 470, emon_live 141. arm64 cp313 wheel rebuilt. Images
+  built as `:shims-out` (serial, mqtt_to_influx, gpsd, mqtt_to_log, tasmota) and A/B'd
+  against the running `:latest`: MQTT for shannstainable's config over today's first 2 h
+  plus the fixture, 267,081 messages identical in order (envelope `t`, the decode time,
+  aside), retention intact; Influx line protocol byte-identical for shannstainable,
+  harvey-farm and enchantee (134,091, 63,826, 43,141 points, the same rejected lines);
+  log import through `emonLogToInflux` byte-identical (121,348 points, same console);
+  Tasmota bridge on a throwaway broker turned a fake plug message into the legacy topics,
+  envelopes and EmonLog. `compare.py` still assumes an old image without envelopes; the
+  comparison was done directly. The race app's replay drops imu lines with the local
+  cp311 build in `pyEmon/build` (Nov 2025, before PayloadIMU); master does the same, so
+  rebuild that tree before relying on replay for imu. armv7 and cp311 wheels in `dist`
+  still hold the shims and no `publish_line`: an armv7 image needs a cp313 armv7 wheel
+  built first. Deploy: retag and recreate, as for leaf3.

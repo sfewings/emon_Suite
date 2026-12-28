@@ -1,8 +1,8 @@
 import argparse
 import datetime
 import pytz
-from pyemonlib import emon_influx
-#from pyEmon.pyemonlib import emon_influx
+from pyemonlib import sink_influx
+from pyemonlib.emon_settings import EmonSettings
 import paho.mqtt.client as mqtt
 
 # The callback function of connection
@@ -16,7 +16,7 @@ def on_message(client, settings, msg):
     time = datetime.datetime.now(pytz.utc)
     #print(f"command{node}, time {time}, settings {settings[node]}")
     try:
-        settings.process_line(time, line)
+        settings.write_line(time, line)
     except Exception as e:
         print(f"Error processing line: {e}")
     print( line )
@@ -40,6 +40,7 @@ if __name__ == "__main__":
     mqttServer = str(args.MQTT)
 
     url = f"http://{args.influx}:8086"
-    emonInflux = emon_influx.emon_influx(url=url, settingsPath=args.settingsPath, batchProcess=False)
+    _client, write_api = sink_influx.connect(url, batch=False)
+    emonInflux = sink_influx.InfluxSink(write_api, settings=EmonSettings(args.settingsPath))
 
     subscribe_mqtt(mqttServer, emonInflux)

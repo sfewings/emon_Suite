@@ -51,7 +51,7 @@ def test_parse_clock():
 
 
 def test_records_yields_the_device_line_the_boat_would_have_sent():
-    """Everything after the timestamp, which is what emon_mqtt.process_line takes."""
+    """Everything after the timestamp, which is what MqttSink.publish_line takes."""
     got = list(replay.records(_log()))
     assert got[0][1] == "gps,0,-32.001369476,115.809333801,299.25,0.07"
     assert got[0][0].strftime("%H:%M:%S") == "13:02:24"
@@ -100,8 +100,8 @@ def test_the_racing_types_are_the_ones_that_produce_the_feeds_read():
         assert group in type_for_group, name
 
 
-def test_the_type_filter_strips_trailing_digits_like_emon_mqtt_does():
-    """emon_mqtt does command.rstrip('0123456789'), so temp1 is a temp record.
+def test_the_type_filter_strips_trailing_digits_like_publish_line_does():
+    """publish_line does node.rstrip('0123456789'), so temp1 is a temp record.
 
     Matching any other way makes the filter miss records, and a skipped record that
     should have been published looks exactly like a sensor that stopped reporting.

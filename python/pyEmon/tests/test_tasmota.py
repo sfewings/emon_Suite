@@ -55,27 +55,29 @@ def test_state_rssi():
     assert bridge.state_rssi({"Uptime": "1T00:00:00"}) is None
 
 
-class FakeEmon:
-    """Stands in for emon_mqtt: the settings, and the lines it was given."""
+class FakeSink:
+    """Stands in for MqttSink: its settings, and the lines it was given."""
 
-    class _Manager:
+    class _Settings:
         def check_and_reload_settings(self):
             return False
 
+        def get_settings(self):
+            return {"pulse": PULSE}
+
     def __init__(self):
-        self.settings = {"pulse": PULSE}
-        self.settings_manager = self._Manager()
+        self.settings = self._Settings()
         self.lines = []
 
-    def publish_config(self):
+    def publish_current_config(self):
         pass
 
-    def process_line(self, line):
+    def publish_line(self, line):
         self.lines.append(line)
 
 
 def test_bridge_handles_messages():
-    emon = FakeEmon()
+    emon = FakeSink()
     b = bridge.TasmotaBridge(emon)
     b.handle("plug_fridge", "SENSOR", json.dumps(SENSOR))
     b.handle("plug_washer", "STATE", json.dumps({"Wifi": {"Signal": -70}}))
@@ -88,7 +90,7 @@ def test_bridge_handles_messages():
 
 
 def test_bridge_drops_stale_rssi(monkeypatch):
-    emon = FakeEmon()
+    emon = FakeSink()
     b = bridge.TasmotaBridge(emon)
     b.rssi["plug_fridge"] = (-50, 0.0)                         # long ago
     b.handle("plug_fridge", "SENSOR", json.dumps(SENSOR))

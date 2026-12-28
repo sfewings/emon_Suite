@@ -1,9 +1,11 @@
 """The decoder and sinks against the old publishers, line by line, for every site config.
 
-tests/legacy holds emon_mqtt.py and emon_influx.py verbatim from master. For each
-emon_config file in provisioning/ (and python/testing_emon_settings, which names most node
-types) and each line of tests/data/emonlog_sample.txt, the old class and the new shim are
-driven side by side with fake MQTT and Influx clients, and must produce:
+tests/legacy holds emon_mqtt.py and emon_influx.py verbatim from master before phase 1.
+For each emon_config file in provisioning/ (and python/testing_emon_settings, which names
+most node types) and each line of tests/data/emonlog_sample.txt, the old class and the
+sinks the bridges now use (MqttSink.publish_line, InfluxSink.write_line; the shims that
+sat between were removed in PLAN 4c) are driven side by side with fake MQTT and Influx
+clients, and must produce:
 
 - exactly the same legacy MQTT publishes, in order, with skip_unused off;
 - the same publishes minus the topics of channels named Unused, with skip_unused on, which
@@ -30,7 +32,10 @@ pytestmark = pytest.mark.skipif(not HAS_EMONSUITE, reason="needs a build of pyem
 if HAS_EMONSUITE:
     import paho.mqtt.client as paho_client
 
-    from pyemonlib import emon_feed, emon_influx, emon_mqtt
+    from pyemonlib import emon_feed
+    from pyemonlib.emon_settings import EmonSettings
+    from pyemonlib.sink_influx import InfluxSink
+    from pyemonlib.sink_mqtt import MqttSink
     from tests.legacy import emon_influx_legacy, emon_mqtt_legacy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -76,6 +81,9 @@ class FakeMqtt:
     def connect(self, *a, **k):
         pass
 
+    def disconnect(self):
+        pass
+
     def loop_start(self):
         pass
 
@@ -112,7 +120,6 @@ class FakeInflux:
 def fakes(monkeypatch):
     monkeypatch.setattr(paho_client, "Client", FakeMqtt)
     monkeypatch.setattr(emon_influx_legacy, "InfluxDBClient", FakeInflux)
-    monkeypatch.setattr(emon_influx, "InfluxDBClient", FakeInflux)
     # gps/position carries int(time.time()); both old and new read the same clock.
     monkeypatch.setattr(time, "time", lambda: T_FIXED)
 
@@ -122,6 +129,13 @@ def _settings_dir(tmp_path, config):
     d.mkdir()
     shutil.copy(config, d / "emon_config.yml")
     return str(d / "emon_config.yml")
+
+
+def _mqtt_sink(path, **kw):
+    """An MqttSink on a fake client, started as a bridge starts one."""
+    sink = MqttSink(FakeMqtt(), settings=EmonSettings(path), **kw)
+    sink.start("localhost", 1883)
+    return sink
 
 
 def _run(obj, call):
@@ -180,22 +194,22 @@ def _without_leaf_aux_influx(points):
 def test_mqtt_legacy_topics_are_unchanged(fakes, tmp_path, config, capsys):
     path = _settings_dir(tmp_path, config)
     old = emon_mqtt_legacy.emon_mqtt(settingsPath=path)
-    new = emon_mqtt.emon_mqtt(settingsPath=path, envelopes=False, skip_unused=False)
-    new_skip = emon_mqtt.emon_mqtt(settingsPath=path, envelopes=False, skip_unused=True)
+    new = _mqtt_sink(path, envelopes=False, skip_unused=False)
+    new_skip = _mqtt_sink(path, envelopes=False, skip_unused=True)
     unused = _unused_topics(old.settings)
 
     for line in _lines():
-        for client in (old.mqttClient, new.mqttClient, new_skip.mqttClient):
+        for client in (old.mqttClient, new.client, new_skip.client):
             client.published.clear()
         e_old = _run(old, lambda: old.process_line(line))
-        e_new = _run(new, lambda: new.process_line(line))
-        e_skip = _run(new_skip, lambda: new_skip.process_line(line))
+        e_new = _run(new, lambda: new.publish_line(line))
+        e_skip = _run(new_skip, lambda: new_skip.publish_line(line))
         assert e_new == e_old, line
         assert e_skip == e_old, line
-        assert _without_leaf_aux_mqtt(new.mqttClient.published) == old.mqttClient.published, line
+        assert _without_leaf_aux_mqtt(new.client.published) == old.mqttClient.published, line
 
         expected = [p for p in old.mqttClient.published if p[0] not in unused]
-        got = _without_leaf_aux_mqtt(new_skip.mqttClient.published)
+        got = _without_leaf_aux_mqtt(new_skip.client.published)
         if got != expected:
             # The one way they may differ: an Unused channel whose legacy topic raised in
             # the old code (a missing key) and so hid everything after it. Skipping it
@@ -231,11 +245,11 @@ def test_influx_points_are_unchanged(fakes, tmp_path, config, capsys):
     path = _settings_dir(tmp_path, config)
     tasmota = _tasmota_pulse_subnodes(config)
     old = emon_influx_legacy.emon_influx(settingsPath=path, batchProcess=False)
-    new = emon_influx.emon_influx(settingsPath=path, batchProcess=False)
+    new = InfluxSink(FakeWriteApi(), settings=EmonSettings(path))
     for line in _lines():
         old.write_api.lines.clear()
         new.write_api.lines.clear()
-        assert _run(new, lambda: new.process_line(WHEN, line)) == \
+        assert _run(new, lambda: new.write_line(WHEN, line)) == \
             _run(old, lambda: old.process_line(WHEN, line)), line
         assert _without_leaf_aux_influx(new.write_api.lines) ==             _without_tasmota_unused(old.write_api.lines, line, tasmota), line
     capsys.readouterr()
@@ -244,21 +258,22 @@ def test_influx_points_are_unchanged(fakes, tmp_path, config, capsys):
 @pytest.mark.parametrize("config", CONFIGS, ids=[_config_id(c) for c in CONFIGS])
 def test_envelopes_are_well_formed_named_and_unique(fakes, tmp_path, config, capsys):
     path = _settings_dir(tmp_path, config)
-    new = emon_mqtt.emon_mqtt(settingsPath=path, envelopes=True, skip_unused=True)
-    config_msgs = [p for p in new.mqttClient.published if p[0] == emon_feed.CONFIG_TOPIC]
+    new = _mqtt_sink(path, envelopes=True, skip_unused=True)
+    config_msgs = [p for p in new.client.published if p[0] == emon_feed.CONFIG_TOPIC]
     assert len(config_msgs) == 1 and config_msgs[0][3] is True, "emon/config, retained, at start"
     doc = json.loads(config_msgs[0][1])
     assert doc["file"] == "emon_config.yml" and isinstance(doc["settings"], dict)
-    new.mqttClient.published.clear()
-    new.on_connect(new.mqttClient, None, {}, 0)   # paho calls this on every reconnect
-    assert [(p[0], p[3]) for p in new.mqttClient.published] == [(emon_feed.CONFIG_TOPIC, True)], \
+    assert new.client.on_connect == new.on_connect, "start() hands paho the reconnect hook"
+    new.client.published.clear()
+    new.on_connect(new.client, None, {}, 0)   # paho calls this on every reconnect
+    assert [(p[0], p[3]) for p in new.client.published] == [(emon_feed.CONFIG_TOPIC, True)], \
         "and again on reconnect, for a broker that lost its retained messages"
 
     catalogue = emon_feed.Catalogue()
     for line in _lines():
-        new.mqttClient.published.clear()
-        _run(new, lambda: new.process_line(line))
-        envelopes = [p for p in new.mqttClient.published if p[0].startswith("emon/")]
+        new.client.published.clear()
+        _run(new, lambda: new.publish_line(line))
+        envelopes = [p for p in new.client.published if p[0].startswith("emon/")]
         topics = [p[0] for p in envelopes]
         assert len(topics) == len(set(topics)), f"two readings share a topic: {line}"
         for topic, payload, qos, retain in envelopes:

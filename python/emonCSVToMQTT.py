@@ -3,8 +3,9 @@ import datetime
 import time
 import os
 import yaml
-#from pyemonlib import emon_mqtt
-from pyEmon.pyemonlib import emon_mqtt
+import paho.mqtt.client as mqtt
+from pyemonlib.emon_settings import EmonSettings
+from pyemonlib.sink_mqtt import MqttSink
 
 
 def check_int(s):
@@ -72,8 +73,8 @@ if __name__ == "__main__":
 
      # Create MQTT instance
     try:
-        emonMQTT = emon_mqtt.emon_mqtt(mqtt_server=mqttServer, mqtt_port=1883, 
-                                        settingsPath=args.settingsPath)
+        emonMQTT = MqttSink(mqtt.Client(), settings=EmonSettings(args.settingsPath))
+        emonMQTT.start(mqttServer, 1883)
         writeLog(logPath, f"Connected to MQTT server at {mqttServer}")
     except Exception as e:
         writeLog(logPath, f"Error connecting to MQTT: {str(e)}")
@@ -135,7 +136,7 @@ if __name__ == "__main__":
                         writeLog(logPath, f"Warning: Line {line_num} has earlier timestamp than previous line")
                                 
                 writeLog(logPath, f"Processing: {line}")
-                emonMQTT.process_line(device_data)
+                emonMQTT.publish_line(device_data)
                 
                 previous_timestamp = current_timestamp
                 
