@@ -931,3 +931,9 @@ Decided by the owner on 21 Oct 2026, for PLAN 2b:
   readings between the reflash and 13:14 are in MQTT only. Way back: `:leaf3-noinflux`
   (the morning's images), or `:pre-leaf3` for before leaf3. Still to do: push the two
   images to Docker Hub after a day; check each 12V reading against a meter.
+- **2026-12-28, shannstainable Pi.** After a day's running, `emon_serial_to_mqtt` and
+  `emon_mqtt_to_influx` `:latest` (leaf3, voltage measurement) pushed to Docker Hub; the
+  pushed digests are the running images. Every other local tag of the serial, influx and
+  gpsd images removed (`live-test`, `enchantee-candidate`, `pre-live-ui`, `pre-tasmota`,
+  `pre-leaf3`, `leaf3-noinflux`), so the way back is now a rebuild from an earlier commit.
+  enchantee gets leaf3 at its next pull, inert there. The voltage work is complete.
