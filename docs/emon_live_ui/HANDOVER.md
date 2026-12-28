@@ -36,10 +36,10 @@ files and the git history.
 
 ## Where it is up to
 
-**28 Dec 2026: phases 0 to 3 are done; of phase 4, harvey and office are done and 4c
-(shims removed) is done and deployed at shannstainable (harvey and enchantee get it at
-their next image pull); 4b (Node-RED flows into the repo) is left. Each is its own short branch from `master`, in a
-worktree made for it. The rest of this section is the history of how phases 1 to 3 were
+**28 Dec 2026: every phase is done, 0 to 4.** Left over: delete emon-node-red's
+`nodeRed` branch on GitHub once the owner makes `main` the default branch there (it is
+tagged `archive/nodeRed`); harvey and enchantee take the 4c images at their next pull.
+New work is its own short branch from `master`, in a worktree made for it. The rest of this section is the history of how phases 1 to 3 were
 deployed, kept for the commands and the ways back.
 
 **Merged into `master` on 27 Oct 2026** (owner's decision, ahead of phase 2's end on 30
@@ -201,8 +201,8 @@ Prepared on shannstainable, 28 Dec 2026. harvey (`raspberrypi-harvey`, Tailscale
 2026), 401 commits behind, with June images that publish no envelopes. emon_Suite's
 `harvey-farm` branch is history: harvey does not run it, and its one shared-code change
 (the inverter's `inv3` pulse) is on `master`, written to Influx the same way. Its
-Node-RED is `/share/emon-node-red` on branch `harvey-farm`, with uncommitted flow changes
-(4b). What the deploy brings: phase 1 (envelopes and `emon/config`, retained, with
+Node-RED was `/share/emon-node-red` on branch `harvey-farm`, with an uncommitted flow
+change; since 4b it is on `main`, `sites/harvey-farm/`. What the deploy brings: phase 1 (envelopes and `emon/config`, retained, with
 `EMON_SKIP_UNUSED=0` so the legacy topics are unchanged), Mosquitto persistence, and
 emon_live with the Farm page beside Node-RED's dashboard.
 
@@ -359,12 +359,14 @@ the menu. The route and the block are inert without it.
 - Hostname `raspberrypi`, aarch64, Python 3.11.2. Production checkout
   `/share/emon_Suite`, kept on `master`. Development in a worktree per task (DESIGN 9.1);
   the standing `/share/emon_Suite-live` (19 Oct to 27 Dec 2026) is gone.
-- Node-RED user directory `/share/emon-node-red`, on branch `nodeRed`, bind-mounted into
-  the running `node_red`: it is production, like `/share/emon_Suite`. Since Nov 2026 its
-  `flows.json` is committed on `nodeRed` and equals the live flows. Its `emon_live_ui`
-  branch (2d) was carried into `nodeRed` by copying flows, not by a merge, so git does
-  not show it merged; its four nodes are in `nodeRed`, identical (checked by id, 28 Dec
-  2026). Its worktree `/share/emon-node-red-live` was removed that day. Node-RED saves `flows.json` compact on one line; keep
+- Node-RED: `/share/emon-node-red` (a **private** repository), on `main` since 28 Dec
+  2026 (PLAN 4b), mounted at `/data` in the running `node_red`: it is production, like
+  `/share/emon_Suite`. The userDir is `sites/shannstainable/` (compose sets
+  `NODE_RED_SITE`), so the flows are `sites/shannstainable/flows.json`, committed, and
+  equal to the live flows; `settings.js` and `entrypoint.sh` at the top are shared with
+  harvey. Node-RED's state (node_modules, `.config.*.json`, the WhatsApp session in
+  `whatsapp-api/`) is in the site folder, untracked. No Dashboard 1 since 4b. The old
+  branches are tags `archive/nodeRed` and so on. Node-RED saves `flows.json` compact on one line; keep
   it so (`json.dumps(o, separators=(",", ":"), ensure_ascii=False)` round-trips it
   exactly). Its flow context is in memory only.
 - To run Node-RED's function code: there is no `node` on the host; per CLAUDE.md,
@@ -446,8 +448,8 @@ the menu. The route and the block are inert without it.
   have the standing worktree `/share/emon_Suite-live` on `emon_live_ui`: check `git
   worktree list` there, and remove it once it is clean and merged, as at shannstainable.
 - **No Node-RED since 14 Nov 2026.** Its user directory `/share/emon-node-red` (branch
-  `Enchantee`, clean and level with origin) is left on disk as the reference it was for
-  phase 3: INVENTORY 4 lists its widgets and their topics, and the gauge ranges are in
+  `Enchantee`, clean; the branch was deleted on GitHub on 28 Dec 2026 and is the tag
+  `archive/Enchantee`) is left on disk as the reference it was for phase 3: INVENTORY 4 lists its widgets and their topics, and the gauge ranges are in
   the flows (`ui_gauge` min, max, seg1, seg2).
 - Venv `/home/pi/.cache/emon_live_venv`: `pytest flask paho-mqtt pyyaml`.
 - Feed names: the boat is often quiet at the dock (no serial for 10 minutes at a time), so
@@ -1093,3 +1095,25 @@ Decided by the owner on 21 Oct 2026, for PLAN 2b:
   `:latest`. Way back: tag each `:pre-shims-out` as `:latest` and recreate. harvey and
   enchantee run the pre-4c images until their next `docker compose pull`, which is safe
   in any order: the bridges speak the same MQTT and Influx either way.
+- 28 Dec 2026 (shannstainable Pi, both sites): **PLAN 4b, Node-RED consolidated.** emon_Suite
+  is public on GitHub and the flows hold email addresses, with the credentials' key in
+  `settings.js`, so the flows stayed in the private emon-node-red (owner) rather than
+  `provisioning/<site>/node-red/`. emon-node-red is now one branch, `main`:
+  `sites/<site>/` (flows, credentials, package.json) is the userDir, picked by
+  `NODE_RED_SITE` in each compose file; `settings.js` (flowFile from the image's own
+  `FLOWS`) and `entrypoint.sh` are shared. harvey's uncommitted flow change (one function)
+  was committed to its branch first. shannstainable lost its Dashboard 1: 133 `ui_*` nodes
+  out of the flows, five packages out of package.json (npm removed 59 on start); its logic,
+  emails, WhatsApp and the `emon/derived` publisher stay. Tested first in a networkless
+  throwaway container (safe mode, then flows started: no missing types). Deployed: backups
+  `/home/pi/.cache/nodered_backup/emon-node-red_before_4b_20261228_1449.tgz` (and `_1452`
+  on harvey), running flows checked equal to disk, Node-RED stopped, checkout switched to
+  `main`, its state moved into the site folder, compose recreated. shannstainable: 238
+  nodes, `/ui` 404, MQTT connected, WhatsApp back on its saved session; harvey: 253 nodes,
+  its dashboard at `/ui` as before (owner moves it now, keeps the dashboard). Both on the
+  memory context store, so today's Node-RED totals restarted at 14:50; tonight's daily
+  emails cover from then. Branches tagged `archive/nodeRed`, `archive/harvey-farm`,
+  `archive/Enchantee`, `archive/emon_live_ui` and deleted, except `nodeRed`, GitHub's
+  default branch there, until the owner switches the default to `main`. Way back: stop
+  `node_red`, restore the tarball over `/share/emon-node-red`, drop `NODE_RED_SITE` (or
+  leave it; the old entrypoint ignores it), start.
