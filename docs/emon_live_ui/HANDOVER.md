@@ -37,8 +37,8 @@ files and the git history.
 ## Where it is up to
 
 **28 Dec 2026: phases 0 to 3 are done; of phase 4, harvey and office are done and 4c
-(shims removed) is merged, its images built but not yet deployed; 4b (Node-RED flows
-into the repo) is left. Each is its own short branch from `master`, in a
+(shims removed) is done and deployed at shannstainable (harvey and enchantee get it at
+their next image pull); 4b (Node-RED flows into the repo) is left. Each is its own short branch from `master`, in a
 worktree made for it. The rest of this section is the history of how phases 1 to 3 were
 deployed, kept for the commands and the ways back.
 
@@ -1083,4 +1083,13 @@ Decided by the owner on 21 Oct 2026, for PLAN 2b:
   cp311 build in `pyEmon/build` (Nov 2025, before PayloadIMU); master does the same, so
   rebuild that tree before relying on replay for imu. armv7 and cp311 wheels in `dist`
   still hold the shims and no `publish_line`: an armv7 image needs a cp313 armv7 wheel
-  built first. Deploy: retag and recreate, as for leaf3.
+  built first. **Deployed at shannstainable** the same afternoon: the running images
+  tagged `:pre-shims-out` (serial baf795b0d285, mqtt_to_influx 6d42d9b7a1e4, tasmota
+  30647714a353, mqtt_to_log 3a4fcc8f5dde, gpsd c120ba003b15), the new ones as `:latest`;
+  emon_serial, emon_influx, emon_tasmota, emon_log recreated. After 4 min: no restarts,
+  no errors in any log, Influx points a minute as before (power 256 to 270 against 250
+  to 280, pulse, rssi and temperature likewise), raw log growing, envelopes, legacy
+  topics and retained emon/config on the live broker. All five pushed to Docker Hub as
+  `:latest`. Way back: tag each `:pre-shims-out` as `:latest` and recreate. harvey and
+  enchantee run the pre-4c images until their next `docker compose pull`, which is safe
+  in any order: the bridges speak the same MQTT and Influx either way.

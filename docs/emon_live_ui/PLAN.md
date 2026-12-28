@@ -271,7 +271,7 @@ Done when: a day's sailing on the new pages. Way back: restore the nginx `/` loc
       moved too, or been given its own shim. **Done 28 Dec 2026** (shannstainable Pi): the
       shims' glue moved into the sinks (`publish_line`, `write_line`); runners, replay.py
       and A/B tools moved; wheel rebuilt; images A/B'd identical to the running ones
-      (HANDOVER session log). Deployed: see HANDOVER.
+      (HANDOVER session log). Deployed at shannstainable and pushed, 28 Dec 2026.
 
 ---
 
