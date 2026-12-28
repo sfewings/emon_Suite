@@ -1,0 +1,75 @@
+{
+  "title": "Farm",
+  "tiles": [
+    {
+      "title": "Power", "domain": "power", "span": 2, "cols": 2,
+      "values": [
+        {"feed": "Power board / Consumed", "label": "Consuming", "big": true, "decimals": 0,
+         "sub": "{derived/consumed/today|0} Wh today"},
+        {"feed": "Power board / Produced", "label": "Producing", "big": true, "decimals": 0, "domain": "solar",
+         "sub": "{derived/produced/today|0} Wh today"}
+      ],
+      "trail": {"feed": "Power board / Consumed", "minutes": 30}
+    },
+    {
+      "title": "Batteries", "domain": "batt", "span": 2, "cols": 4,
+      "values": [
+        {"feed": "derived/battery/power/in", "label": "In", "decimals": 0,
+         "sub": "{derived/battery/in/today|0} Wh today"},
+        {"feed": "derived/battery/power/out", "label": "Out", "decimals": 0,
+         "sub": "{derived/battery/out/today|0} Wh today"},
+        {"feed": "Battery monitor / Battery", "label": "Rail", "decimals": 2,
+         "sub": "{derived/battery/rail/min|2} to {derived/battery/rail/max|2}"},
+        {"feed": "derived/battery/out/to9am", "label": "Out to 9am", "unit": "Wh", "decimals": 0}
+      ],
+      "leds": [
+        {"feed": "derived/battery/midpoint/over1V", "on": "mid-voltage over 1 V", "off": "healthy", "bad": true}
+      ],
+      "lines": ["Worst mid-voltage today {derived/battery/midpoint/max|2} V"]
+    },
+    {
+      "title": "Rain", "domain": "rain", "fresh": 900, "gone": 3600, "cols": 2,
+      "values": [
+        {"feed": "derived/rain/today", "label": "Today", "big": true, "decimals": 1},
+        {"feed": "derived/rain/since9am", "label": "Since 9am", "big": true, "decimals": 1},
+        {"feed": "derived/rain/month", "label": "Month", "decimals": 1},
+        {"feed": "derived/rain/year", "label": "Year", "decimals": 1}
+      ]
+    },
+    {
+      "title": "Temperature", "domain": "heat", "fresh": 600, "gone": 1800, "cols": 2,
+      "values": [
+        {"feed": "Rain gauge / temperature", "label": "Outside", "decimals": 1},
+        {"feed": "Kitchen / temperature", "label": "Kitchen", "decimals": 1},
+        {"feed": "Office / temperature", "label": "Office", "decimals": 1},
+        {"feed": "Upstairs / temperature", "label": "Upstairs", "decimals": 1}
+      ]
+    },
+    {
+      "title": "Green tank", "domain": "water", "fresh": 900, "gone": 3600,
+      "headline": "{derived/tank/green/percent|0} %",
+      "gauge": {"feed": "derived/tank/green/percent", "max": 100},
+      "values": [
+        {"feed": "Green water tank / Green tank water height", "label": "Height", "big": true, "decimals": 0,
+         "sub": "{derived/water/green/today|0} L used today"}
+      ]
+    },
+    {
+      "title": "Top tank", "domain": "water", "fresh": 900, "gone": 3600,
+      "headline": "{derived/tank/top/percent|0} %",
+      "gauge": {"feed": "derived/tank/top/percent", "max": 100},
+      "values": [
+        {"feed": "Garden water tank / Tank water height", "label": "Height", "big": true, "decimals": 0,
+         "sub": "{derived/water/top/today|0} L used today"}
+      ]
+    },
+    {
+      "title": "Air outside", "domain": "other", "fresh": 900, "gone": 3600, "cols": 3,
+      "values": [
+        {"feed": "Outside / pm1p0", "label": "PM1.0", "decimals": 0},
+        {"feed": "Outside / pm2p5", "label": "PM2.5", "decimals": 0},
+        {"feed": "Outside / pm10p0", "label": "PM10", "decimals": 0}
+      ]
+    }
+  ]
+}

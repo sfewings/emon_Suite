@@ -1,0 +1,13 @@
+{
+  "title": "Harvey Farm",
+  "theme": "day",
+  "poll": 2,
+  "fresh": 60,
+  "gone": 300,
+  "pages": [
+    {"id": "farm", "title": "Farm"},
+    {"id": "_all", "title": "All feeds"}
+  ],
+  "default": "farm",
+  "font": "race"
+}

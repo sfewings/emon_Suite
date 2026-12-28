@@ -259,6 +259,9 @@ Done when: a day's sailing on the new pages. Way back: restore the nginx `/` loc
       future office deployment needs an armv7 `emon_live` image.
 - [ ] harvey-farm `emon-ui/` folder, replacing its Node-RED dashboard (emon-node-red branch
       `harvey-farm`), with a `derived.yml` for its daily totals. Deployed on the harvey Pi.
+      **Prepared 28 Dec 2026** (pages, derived.yml, compose, persistence; checked against
+      harvey's Influx and Node-RED): deploy steps in HANDOVER, "Deploying emon_live at
+      harvey-farm". Then run beside Node-RED's dashboard until the owner retires it.
 - [ ] Move each site's flows to `provisioning/<site>/node-red/flows.json`; shared
       `settings.js` takes `flowFile` from the environment; drop dashboard packages;
       archive the per-site `emon-node-red` branches (DESIGN 4.6).

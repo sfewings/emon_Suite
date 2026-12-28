@@ -1,0 +1,41 @@
+# harvey-farm feed names: a sample line for each node the owner keeps (disp 0,1,3, wtr 0,1,
+# pulse 0, bat 0, air 0, rain 0; 28 Dec 2026) through emon_decoder with
+# provisioning/harvey-farm/emon_config/emon_config.yml. Most of these nodes were silent
+# that day, so the broker could not supply them. One per line; for the page linter.
+#
+Battery monitor / Bank 1
+Battery monitor / Bank 1 (pulseIn)
+Battery monitor / Bank 1 (pulseOut)
+Battery monitor / Battery
+Battery monitor / Mid-voltage
+Battery monitor / rssi (bat)
+Garden water tank / Tank water height
+Garden water tank / Water Used
+Garden water tank / rssi (wtr)
+Garden water tank / supplyV
+Green water tank / Green tank
+Green water tank / Green tank water height
+Green water tank / rssi (wtr)
+Green water tank / supplyV
+Kitchen / rssi (disp)
+Kitchen / temperature
+Office / rssi (disp)
+Office / temperature
+Outside / pm0p3
+Outside / pm0p5
+Outside / pm10p0
+Outside / pm1p0
+Outside / pm2p5
+Outside / pm5p0
+Outside / rssi (air)
+Power board / Consumed
+Power board / Consumed (pulse)
+Power board / Produced
+Power board / Produced (pulse)
+Power board / rssi (pulse)
+Rain gauge / rain
+Rain gauge / rssi (rain)
+Rain gauge / supplyV
+Rain gauge / temperature
+Upstairs / rssi (disp)
+Upstairs / temperature
