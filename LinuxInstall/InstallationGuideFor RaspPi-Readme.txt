@@ -133,11 +133,17 @@ If hosting on *.fewings.org subdomain
 	# run the certbot renewal on the 1st day of each month. Be sure to start and stop nginx so certbot can use port 80
 	* * * 1 * certbot renew --pre-hook "service nginx stop" --post-hook "service nginx start"
 
-22. Auto DNS shannstainable.fewings.org
-	Add this line to the crontab file. Run crontab -e
-	#run the dyndns every 30 minutes
-	30 * * * * date >> /share/log/curl_cron.log && /usr/bin/curl --insecure -d "u=steve&p=5yufdsHyf6" https://mike.fewings.org/dyndns.php >> /share/log/curl_cron.log 2>&1;echo "" >> /share/log/curl_cron.log
-	Note that it logs each execution in the file /share/log/curl_cron.log
+22. Auto DNS shannstainable.fewings.org (or harvey.fewings.org)
+	The site's public IP is sent to mike.fewings.org/dyndns.php, which updates its DNS name.
+	The dyndns.php username and password go in the site's .env (provisioning/<site>/.env,
+	ignored by git; never put them in a tracked file, emon_Suite is public):
+		DYNDNS_USER=<user>
+		DYNDNS_PASSWORD=<password>
+	Then add this line to the crontab file. Run crontab -e
+	#run the dyndns every hour, at half past
+	30 * * * * /share/emon_Suite/LinuxInstall/dyndns_update.sh /share/emon_Suite/provisioning/<site>/.env
+	Note that it logs each execution in the file /share/log/curl_cron.log, with the DNS
+	Made Easy credentials that dyndns.php echoes back masked.
 
 
 ///////////////////////////////////////////////
