@@ -36,9 +36,8 @@ files and the git history.
 
 ## Where it is up to
 
-**28 Dec 2026: every phase is done, 0 to 4.** Left over: delete emon-node-red's
-`nodeRed` branch on GitHub once the owner makes `main` the default branch there (it is
-tagged `archive/nodeRed`); harvey and enchantee take the 4c images at their next pull.
+**28 Dec 2026: every phase is done, 0 to 4.** Left over: harvey and enchantee take the
+4c images at their next pull.
 New work is its own short branch from `master`, in a worktree made for it. The rest of this section is the history of how phases 1 to 3 were
 deployed, kept for the commands and the ways back.
 
@@ -1114,6 +1113,7 @@ Decided by the owner on 21 Oct 2026, for PLAN 2b:
   memory context store, so today's Node-RED totals restarted at 14:50; tonight's daily
   emails cover from then. Branches tagged `archive/nodeRed`, `archive/harvey-farm`,
   `archive/Enchantee`, `archive/emon_live_ui` and deleted, except `nodeRed`, GitHub's
-  default branch there, until the owner switches the default to `main`. Way back: stop
+  default branch there, until the owner switches the default to `main` (done the same
+  day; `nodeRed` deleted, `main` is the only branch). Way back: stop
   `node_red`, restore the tarball over `/share/emon-node-red`, drop `NODE_RED_SITE` (or
   leave it; the old entrypoint ignores it), start.
