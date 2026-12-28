@@ -120,6 +120,7 @@ button[data-theme-toggle] {
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .v small { font-size: 12px; color: var(--ink3); margin-left: 2px; }
+.v small.pre { margin: 0 3px 0 0; }
 .v.big { font-size: 30px; }
 @media (max-width: 760px) {
   .v { font-size: 19px; } .v.big { font-size: 24px; }

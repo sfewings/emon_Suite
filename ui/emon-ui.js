@@ -90,8 +90,8 @@
     return UNITS.hasOwnProperty(u) ? UNITS[u] : u;
   }
 
-  // A time in seconds since the epoch: "Today 18:54", "Yesterday 18:54", "Mon 18:54",
-  // or "22 Oct 18:54". Today and yesterday by this device's calendar, which is the one
+  // A time in seconds since the epoch, short enough for a half-width column: "18:54"
+  // today, "Yest 18:54", "Mon 18:54" within the week, or "22 Oct 18:54". Today and yesterday by this device's calendar, which is the one
   // its reader means; the time itself came from the server.
   var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -102,8 +102,8 @@
     midnight.setHours(0, 0, 0, 0);
     var days = Math.floor((midnight.getTime() - d.getTime()) / 86400000) + 1;
     var hm = pad(d.getHours()) + ":" + pad(d.getMinutes());
-    if (d.getTime() >= midnight.getTime()) return "Today " + hm;
-    if (days === 1) return "Yesterday " + hm;
+    if (d.getTime() >= midnight.getTime()) return hm;
+    if (days === 1) return "Yest " + hm;
     if (days < 7) return DAYS[d.getDay()] + " " + hm;
     return d.getDate() + " " + MONTHS[d.getMonth()] + " " + hm;
   }
