@@ -429,5 +429,14 @@ def test_crew_suggestions_are_not_worked_out_on_every_poll(db, service, client):
     assert reads == []
 
 
+def test_the_health_check_does_not_count_the_rows(db, client, monkeypatch):
+    """Docker asks every 30 s; a COUNT(*) over 42M rows took 20 s (31 Dec 2026)."""
+    def no():
+        raise AssertionError("COUNT(*) over every table, every 30 s")
+    monkeypatch.setattr(db, "get_database_stats", no)
+    response = client.get("/health")
+    assert response.status_code == 200 and response.get_json() == {"status": "ok"}
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-v"]))
