@@ -169,8 +169,10 @@ function updateStatusDisplay(status, error = null) {
     if (status.database) {
         document.getElementById('totalRecordings').textContent =
             status.database.recordings_count || 0;
+        // null while the recorder counts them, once, after it starts
+        const messages = status.database.recording_data_count;
         document.getElementById('totalMessages').textContent =
-            (status.database.recording_data_count || 0).toLocaleString();
+            messages == null ? 'counting…' : messages.toLocaleString();
         document.getElementById('dbSize').textContent =
             status.database.database_size_mb
                 ? `${status.database.database_size_mb.toFixed(1)} MB`

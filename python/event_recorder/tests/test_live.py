@@ -5,6 +5,7 @@ Run in the dev container (dev/README.md):
 """
 
 import json
+import threading
 from datetime import datetime, timedelta
 
 import pytest
@@ -15,6 +16,7 @@ from event_recorder.live_summary import LiveSummaries
 from event_recorder.main import EventRecorderService
 from event_recorder.models import Database, RecordingStatus
 from event_recorder.recording_service import RecordingService
+from event_recorder.web_interface import WebInterface
 
 START = datetime(2026, 9, 13, 5, 30)
 # A nautical mile is a minute of latitude
@@ -209,6 +211,52 @@ def test_the_status_no_longer_counts_the_recordings_rows(db, monkeypatch):
 
     assert sent and sent[0]["message_count"] == 0
     assert "distance_nm" in sent[0] and "max_sog" in sent[0]
+
+
+def test_the_total_is_counted_once_then_kept(db, monkeypatch):
+    """A COUNT(*) over the boat's 36M rows took 20 s; the dashboard asks every second."""
+    rid = db.create_recording("x")
+    _fixes(db, rid, _north(9))
+    assert db.get_database_stats(wait=True)["recording_data_count"] == 10
+
+    def no():
+        raise AssertionError("COUNT(*) over all of recording_data again")
+    monkeypatch.setattr(db, "_count_rows", no)
+
+    _fixes(db, rid, _north(4), start=START + timedelta(hours=1))
+    db.add_message(rid, "gps/speed/0", "4.2")
+    other = db.create_recording("y")
+    _fixes(db, other, _north(2))
+    assert db.get_database_stats()["recording_data_count"] == 19
+
+    db.delete_recording(other)
+    assert db.get_database_stats()["recording_data_count"] == 16
+
+
+def test_the_first_count_runs_in_the_background(db):
+    rid = db.create_recording("x")
+    _fixes(db, rid, _north(9))
+    assert db.get_database_stats()["recording_data_count"] is None, "not held up by the count"
+    for thread in threading.enumerate():
+        if thread.name == "CountRecordingData":
+            thread.join(5)
+    assert db.get_database_stats()["recording_data_count"] == 10
+
+
+def test_an_active_recording_is_listed_with_the_count_kept_as_it_records(db, tmp_path, monkeypatch):
+    service = RecordingService(db, data_recorder=DataRecorder(db), plots_dir=str(tmp_path / "plots"))
+    rid = service.start("x", topics=["gps/#"])
+    service.data_recorder._on_message(None, None, Message("gps/speed/0", "4.2"))
+
+    def no(recording_id):
+        raise AssertionError("COUNT(*) over an active recording's rows, every second")
+    monkeypatch.setattr(db, "get_recording_data_count", no)
+    client = WebInterface(database=db, plots_dir=str(tmp_path / "plots"),
+                          uploads_dir=str(tmp_path / "uploads"),
+                          recording_service=service).app.test_client()
+
+    listed = client.get("/api/recordings?status=active").get_json()["recordings"]
+    assert [(r["id"], r["message_count"]) for r in listed] == [(rid, 1)]
 
 
 # === On the page and in the preview ===
