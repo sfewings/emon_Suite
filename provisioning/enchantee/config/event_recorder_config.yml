@@ -17,6 +17,11 @@ recording:
   min_recording_duration: 30             # Minimum recording duration (seconds)
   max_recording_duration: 86400          # Maximum recording duration (24 hours)
   auto_publish: false                    # Auto-publish to WordPress after recording
+  # Clean up a recording this many days after it ended (TR-15): its data, plots
+  # and exports go, and its photos if it was published (they are on WordPress).
+  # Its entry, draft and post link stay. The boat's daily logs in /share/Input
+  # are untouched and still hold every reading. 0 or absent: never.
+  retention_days: 30
 
 # Offline basemap for GPS route maps
 #

@@ -338,7 +338,7 @@ async function loadRecordings() {
                                 <td>${escapeHtml(rec.name)}</td>
                                 <td>
                                     <span class="badge badge-${getStatusColor(rec.stage)}">
-                                        ${rec.stage}${rec.artefacts === 'stale' ? ' (out of date)' : ''}
+                                        ${rec.stage}${rec.artefacts === 'stale' ? ' (out of date)' : ''}${rec.artefacts === 'archived' && rec.stage !== 'archived' ? ' (cleaned up)' : ''}
                                     </span>
                                 </td>
                                 <td>${formatDateTime(rec.start_time)}</td>
@@ -876,7 +876,8 @@ function getStatusColor(status) {
         'processed': 'info',
         'publishing': 'warning',
         'published': 'success',
-        'failed': 'danger'
+        'failed': 'danger',
+        'archived': 'secondary'
     };
     return colors[status] || 'secondary';
 }

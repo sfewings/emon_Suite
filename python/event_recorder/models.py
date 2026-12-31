@@ -48,6 +48,9 @@ class Artefacts:
     # process, or its times moved by the clock-step repair
     STALE = 'stale'
     FAILED = 'failed'
+    # Cleaned up once old enough (TR-15): the data, plots and exports are gone,
+    # the recording's name, times, draft and post link are kept
+    ARCHIVED = 'archived'
 
 
 class PostState:
@@ -79,9 +82,11 @@ def stage_of(recording: Dict) -> str:
         return 'publishing'
     if post in PostState.OWNED_BY_WORDPRESS:
         return 'published'
+    artefacts = recording.get('artefacts') or Artefacts.NONE
+    if artefacts == Artefacts.ARCHIVED:
+        return 'archived'
     if post == PostState.PUBLISH_FAILED:
         return 'failed'
-    artefacts = recording.get('artefacts') or Artefacts.NONE
     if artefacts == Artefacts.PROCESSING:
         return 'processing'
     if artefacts in (Artefacts.FRESH, Artefacts.STALE):
@@ -1305,6 +1310,32 @@ class Database:
             )
 
             return len(data)
+
+    # === Cleaning up an old recording (TR-15) ===
+
+    def has_recording_data(self, recording_id: int) -> bool:
+        with self.get_connection() as conn:
+            return conn.execute("SELECT 1 FROM recording_data WHERE recording_id = ? LIMIT 1",
+                                (recording_id,)).fetchone() is not None
+
+    def delete_recording_data_batch(self, recording_id: int, rows: int) -> int:
+        """Delete up to `rows` of a recording's data, in one short transaction, so the
+        recorder's own writes are never kept waiting past their lock timeout."""
+        with self.get_connection() as conn:
+            deleted = conn.execute("""
+                DELETE FROM recording_data WHERE id IN (
+                    SELECT id FROM recording_data WHERE recording_id = ? LIMIT ?)
+            """, (recording_id, rows)).rowcount
+        self._rows_changed(-deleted)
+        return deleted
+
+    def delete_photo_records(self, recording_id: int) -> int:
+        """Delete the records of the crew's photos, for a recording whose photos are
+        on WordPress and whose files are being removed."""
+        with self.get_connection() as conn:
+            return conn.execute(
+                "DELETE FROM recording_images WHERE recording_id = ? AND image_type = ?",
+                (recording_id, ImageType.USER_UPLOAD)).rowcount
 
     def delete_plot_images(self, recording_id: int) -> int:
         """

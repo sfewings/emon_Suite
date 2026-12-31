@@ -79,6 +79,7 @@ Foundations, needed by the editor and worth doing on their own:
 - [x] **TR-12:** Recording, artefact and post state kept apart
 - [x] **TR-13:** Web UI runs on iOS 12
 - [x] **TR-14:** Recordings survive a restart or a power cut
+- [x] **TR-15:** Old recordings cleaned up
 
 The editor:
 
@@ -1866,6 +1867,36 @@ field. The editor needs them separately
 - Verified on the dev rig: the migration ran on the day's database, the published
   recording came out `published`, and recovery queued only the two never-processed
   recordings rather than all of them.
+
+---
+
+### TR-15: Old Recordings Cleaned Up
+
+**Status:** ✅ Implemented (2026-12-31). `RecordingService.archive_due`, `archive`,
+`clean_up_old`; scheduled by `main._maybe_clean_up`; tests `tests/test_retention.py`
+
+**Why:** by 31 Dec 2026 the boat's database held 36M rows (8.6 GB) and the plots
+folder 14 GB, three quarters of it from recordings over a month old. A published one
+is on WordPress, charts, photos and exports included; one nobody published within a
+month is not going to be. And the boat's daily logs (`/share/Input`, kept
+indefinitely, about 5 MB a day) hold every reading anyway.
+
+**What it does:** a recording that stopped more than `recording.retention_days` ago
+(30 on the boat; 0 or absent is never) loses its data rows, plots and exports, and its
+photos if it was published. It keeps its entry, draft and post link, and an
+unpublished one keeps its photos (owner's choices, 31 Dec 2026). `artefacts` becomes
+`archived`: the dashboard shows stage *archived*, or *published (cleaned up)*, offers
+no Process or Publish, and `process` refuses it (409). Delete still removes it.
+
+- **When:** ten minutes after the service starts, then daily, and never while
+  anything is recording. A recording starting stops a run between batches; the
+  recording is already marked archived, so the next run (an hour later) finishes it.
+- **Gently:** rows go 10,000 to a transaction with a pause between, as the recorder's
+  writes wait at most SQLite's 5 s for the lock.
+- **Never touched:** a `log` export is the boat's daily log referenced where it lies;
+  only its record goes.
+- **The file does not shrink:** SQLite reuses the freed pages, so the database stops
+  growing, but only a `VACUUM` (event_recorder stopped) gives the space back.
 
 ---
 
