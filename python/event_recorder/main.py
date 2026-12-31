@@ -225,6 +225,11 @@ class EventRecorderService:
             logger.info("Web UI: http://localhost:5000")
             logger.info("="*60)
 
+            # Old recordings cleaned up (TR-15): a while after starting, so the
+            # boot's own work is done first, then daily
+            self._clean_up_due = time.monotonic() + self.CLEAN_UP_FIRST_SECONDS
+            self._clean_up_thread = None
+
             # Main loop
             self._run_main_loop()
 
@@ -581,6 +586,38 @@ class EventRecorderService:
         threading.Thread(target=self.recordings.refresh_from_site, daemon=True,
                          name="SiteRefresh").start()
 
+    CLEAN_UP_FIRST_SECONDS = 600
+    CLEAN_UP_EVERY_SECONDS = 86400
+    # Sooner, when a recording starting stopped the last run part way
+    CLEAN_UP_RETRY_SECONDS = 3600
+
+    def _maybe_clean_up(self):
+        """Start the clean-up of old recordings when it is due and nothing is being
+        recorded. `recording.retention_days` in the config; 0 or absent is never."""
+        days = self.config.get('recording.retention_days', 0) or 0
+        if days <= 0 or time.monotonic() < self._clean_up_due:
+            return
+        if self._clean_up_thread and self._clean_up_thread.is_alive():
+            return
+        if self.recordings.active_recording_ids():
+            return
+        self._clean_up_due = time.monotonic() + self.CLEAN_UP_EVERY_SECONDS
+        self._clean_up_thread = threading.Thread(target=self._clean_up, args=(days,),
+                                                 daemon=True, name="CleanUp")
+        self._clean_up_thread.start()
+
+    def _clean_up(self, days: int):
+        def carry_on():
+            return self.running and not self.recordings.active_recording_ids()
+        try:
+            finished = self.recordings.clean_up_old(days, should_continue=carry_on)
+            if finished:
+                logger.info(f"Cleaned up {len(finished)} recordings older than {days} days")
+            if self.recordings.archive_due(days):
+                self._clean_up_due = time.monotonic() + self.CLEAN_UP_RETRY_SECONDS
+        except Exception as e:
+            logger.error(f"Clean-up of old recordings failed: {e}")
+
     def _run_main_loop(self):
         """Main service loop."""
         check_interval = 60  # Check every 60 seconds
@@ -606,6 +643,9 @@ class EventRecorderService:
                 # Recordings that stopped while WordPress was out of reach,
                 # waiting to publish as asked on the Log page
                 self.recordings.publish_pending()
+
+                # Recordings old enough to clean up (TR-15)
+                self._maybe_clean_up()
 
                 # Log status
                 if self.active_recordings:

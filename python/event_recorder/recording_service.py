@@ -214,6 +214,9 @@ class RecordingService:
         # Imported here: data_processor pulls in matplotlib, which the web
         # interface and the tests should not pay for until something is drawn
         from .data_processor import DataProcessor
+        recording = self.database.get_recording(recording_id)
+        if recording and recording['artefacts'] == Artefacts.ARCHIVED:
+            raise RecordingError('Its data was cleaned up when it grew old: nothing is left to draw', 409)
         processor = DataProcessor(self.database, str(self.plots_dir),
                                   self.charts_config, self.plot_defaults,
                                   raw_log_dir=self.raw_log_dir)
@@ -314,6 +317,96 @@ class RecordingService:
 
         self.database.delete_recording(recording_id)
         self.live.forget(recording_id)
+
+    # === Cleaning up old recordings (TR-15) ===
+
+    # Rows deleted a transaction at a time, with a pause between, so the
+    # recorder's writes never wait past SQLite's 5 s lock timeout
+    ARCHIVE_BATCH_ROWS = 10000
+    ARCHIVE_PAUSE_SECONDS = 0.2
+
+    @staticmethod
+    def _ended(recording: Dict) -> datetime:
+        value = recording.get('end_time') or recording['start_time']
+        return value if isinstance(value, datetime) else datetime.fromisoformat(str(value))
+
+    def archive_due(self, days: int, now: Optional[datetime] = None) -> List[Dict]:
+        """
+        Stopped recordings that ended more than `days` ago and still hold data,
+        oldest first. Published or not: a published one is on WordPress, and one
+        nobody published within the month is not going to be. Includes any whose
+        clean-up was interrupted, which are archived but not yet empty.
+        """
+        cutoff = (now or datetime.utcnow()) - timedelta(days=days)
+        due = []
+        for recording in self.database.get_recordings_by_status(RecordingStatus.STOPPED):
+            if self._ended(recording) >= cutoff:
+                continue
+            if recording['artefacts'] == Artefacts.PROCESSING:
+                continue
+            if recording['post_state'] == PostState.PUBLISHING:
+                continue
+            if (recording['artefacts'] == Artefacts.ARCHIVED
+                    and not self.database.has_recording_data(recording['id'])):
+                continue
+            due.append(recording)
+        due.sort(key=self._ended)
+        return due
+
+    def archive(self, recording_id: int,
+                should_continue: Callable[[], bool] = lambda: True) -> bool:
+        """
+        Clean up one old recording: its data, plots and exports, and its photos
+        if it was published (they are on WordPress). Kept: the recording, its
+        draft and its post link, and an unpublished one's photos. Returns False
+        if `should_continue` stopped it part way; it is finished next time.
+        """
+        recording = self._get(recording_id)
+        if recording['status'] == RecordingStatus.ACTIVE:
+            raise RecordingError('Cannot clean up an active recording', 400)
+        published = recording['post_state'] in PostState.OWNED_BY_WORDPRESS
+
+        # Marked first: nothing processes or publishes it from here on, and an
+        # interruption leaves it archived, to be emptied by the next run
+        self.database.update_recording(recording_id, artefacts=Artefacts.ARCHIVED)
+        self.live.forget(recording_id)
+
+        plots = self.plots_dir / str(recording_id)
+        if plots.exists():
+            shutil.rmtree(plots)
+        self.database.delete_plot_images(recording_id)
+        # Only the records: a 'log' export is the boat's daily log, referenced
+        # where it lies in the raw log directory, and is never touched
+        self.database.delete_recording_exports(recording_id)
+        if published:
+            uploads = self.uploads_dir / str(recording_id)
+            if uploads.exists():
+                shutil.rmtree(uploads)
+            self.database.delete_photo_records(recording_id)
+
+        deleted = 0
+        while should_continue():
+            batch = self.database.delete_recording_data_batch(recording_id,
+                                                               self.ARCHIVE_BATCH_ROWS)
+            deleted += batch
+            if batch < self.ARCHIVE_BATCH_ROWS:
+                logger.info(f"Cleaned up recording {recording_id}: {deleted} rows"
+                            f"{' and its photos' if published else ''}")
+                return True
+            time.sleep(self.ARCHIVE_PAUSE_SECONDS)
+        logger.info(f"Clean-up of recording {recording_id} paused after {deleted} rows")
+        return False
+
+    def clean_up_old(self, days: int, now: Optional[datetime] = None,
+                     should_continue: Callable[[], bool] = lambda: True) -> List[int]:
+        """Archive every recording that is due. Returns the ids finished."""
+        finished = []
+        for recording in self.archive_due(days, now):
+            if not should_continue():
+                break
+            if self.archive(recording['id'], should_continue):
+                finished.append(recording['id'])
+        return finished
 
     # === Publishing ===
 
