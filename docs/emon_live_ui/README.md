@@ -176,10 +176,12 @@ way, roughly in order of how much they matter.
 
 ### Sites
 
-3. **enchantee**: confirm it has pulled the PLAN 4c images (it runs the pre-4c ones until
-   a `docker compose pull`, which is safe in any order). Check `git worktree list` there:
-   the standing `/share/emon_Suite-live` worktree may still exist; remove it once clean.
-   `/share/emon-node-red` is left on disk there, unused.
+3. ~~**enchantee** on the PLAN 4c images~~: done 31 Dec 2026. The four bridges run the
+   28 Dec Hub images (the old ones tagged `:pre-4c`); the `emon_Suite-live` worktree was
+   already gone. Docker Hub's `emon_live` (23 Oct) and `emon_event_recorder` (13 Nov) are
+   older than the local builds enchantee runs, so `:latest` was put back on the local
+   ones: until newer builds are pushed, pull by service there, not a bare
+   `docker compose pull`. `/share/emon-node-red` is left on disk there, unused.
 4. **harvey**: retire Node-RED's dashboard when the owner is ready (the Farm page
    replaces it). The weather station (`pantech` JSON topic) is not on the Farm page: emon_live
    does not yet subscribe to feeds outside `emon/` (item 7).
