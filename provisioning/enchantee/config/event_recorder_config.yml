@@ -94,5 +94,7 @@ web:
 
 # Logging configuration
 logging:
-  level: "DEBUG"                          # Log level: DEBUG, INFO, WARNING, ERROR
+  # INFO, not DEBUG: the trigger monitors log a line a second each at DEBUG, which
+  # grew the container log to 2.2 GB by 31 Dec 2026
+  level: "INFO"                           # Log level: DEBUG, INFO, WARNING, ERROR
   format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"

@@ -15,6 +15,8 @@ import time
 from datetime import datetime
 from typing import Dict, List, Optional
 
+from .models import RecordingStatus
+
 # Named feeds, with the legacy topic beside each for recordings made before the
 # envelopes (DESIGN 5). Any GPS unit's fixes will do for how far and how fast, so
 # neither names a unit.
@@ -57,16 +59,27 @@ class LiveSummaries:
         {'distance_nm', 'max_sog', 'track': [[lat, lon], ...]}, current to
         within REFRESH_SECONDS.
         """
+        # A lock per recording, held while it catches up. One lock for them all
+        # held every page behind the first look at a long recording.
         with self._lock:
             state = self._state.get(recording_id)
             if state is None:
                 state = self._state[recording_id] = {
                     'after': None, 'refreshed': 0.0, 'metres': 0.0, 'max_sog': None,
                     'last_fix': None, 'track': [], 'last_kept': None,
+                    'final': False, 'lock': threading.Lock(),
                 }
-            if time.monotonic() - state['refreshed'] >= REFRESH_SECONDS:
+        with state['lock']:
+            if (not state['final']
+                    and time.monotonic() - state['refreshed'] >= REFRESH_SECONDS):
+                # A stopped recording gets no more fixes: one catch-up after it
+                # stopped is its last. Asked before catching up, so that catch-up
+                # includes everything up to the stop.
+                recording = self.database.get_recording(recording_id)
+                stopped = bool(recording) and recording['status'] != RecordingStatus.ACTIVE
                 self._catch_up(recording_id, state)
                 state['refreshed'] = time.monotonic()
+                state['final'] = stopped
             track = [list(p) for p in state['track']]
             # Always ending where the boat is now, which thinning may have
             # skipped: the page draws its "now" dot at the last point
