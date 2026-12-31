@@ -197,6 +197,14 @@ services:
     depends_on:
       - mosquitto
     restart: unless-stopped
+    # Docker keeps a container's output without limit otherwise: 2.2 GB by
+    # 31 Dec 2026, and a power cut had left a broken line in it that stopped
+    # `docker logs` reading anything after 18 Nov.
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
 
   enchantee_racing:
     image: sfewings32/emon_enchantee_racing:latest

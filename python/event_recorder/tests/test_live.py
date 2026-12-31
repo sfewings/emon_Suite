@@ -120,6 +120,60 @@ def test_the_top_speed_is_the_highest_reported(db):
     assert LiveSummaries(db).summary(rid)["max_sog"] == 6.9
 
 
+# === A long recording is not read row by row (31 Dec 2026) ===
+
+def test_a_feed_is_found_by_its_topic_in_either_lane(db):
+    rid = db.create_recording("x")
+    _envelope_fixes(db, rid, _north(3))
+    _fixes(db, rid, _north(3))
+    db.add_messages_batch([(rid, START, "emon/gps/0/speed",
+                            json.dumps({"v": 4.0, "group": "Enchantee-GPS", "name": "speed"}))])
+    with db.get_connection() as conn:
+        assert db.feed_topics(conn, rid, live_summary.POSITION_FEEDS) == [
+            "emon/gps/0/position", "gps/position/0"]
+        assert db.feed_topics(conn, rid, "* / course") == []
+
+
+def test_a_feed_renamed_partway_is_found_by_either_name(db):
+    rid = db.create_recording("x")
+    db.add_messages_batch(
+        [(rid, START + timedelta(seconds=i), "emon/mwv/0/windSpeed",
+          json.dumps({"v": 10 + i, "group": group, "name": "windSpeed"}))
+         for i, group in enumerate(["Anemometer", "Anemometer", "Masthead"])])
+    with db.get_connection() as conn:
+        assert db.feed_topics(conn, rid, "Anemometer / windSpeed") == ["emon/mwv/0/windSpeed"]
+        assert db.feed_topics(conn, rid, "Masthead / windSpeed") == ["emon/mwv/0/windSpeed"]
+
+
+def test_a_refresh_is_answered_from_the_index(db):
+    rid = db.create_recording("x")
+    _envelope_fixes(db, rid, _north(3))
+    with db.get_connection() as conn:
+        where, params = db._feed_where(conn, rid, live_summary.POSITION_FEEDS)
+        plan = " ".join(str(row[3]) for row in conn.execute(
+            f"EXPLAIN QUERY PLAN SELECT timestamp FROM recording_data"
+            f" WHERE recording_id = :rid AND {where} AND timestamp > :after",
+            {"rid": rid, "after": "", **params}))
+    assert "topic=? AND timestamp>?" in plan
+
+
+def test_a_stopped_recording_is_read_once_more_and_then_left(db, monkeypatch):
+    rid = db.create_recording("x")
+    _fixes(db, rid, _north(30))
+    live = LiveSummaries(db)
+    live.summary(rid)
+
+    asked = []
+    real = db.positions_since
+    monkeypatch.setattr(db, "positions_since", lambda *a: asked.append(a[2]) or real(*a))
+    _fixes(db, rid, _north(30, lat=-32.0 + MILE_NORTH)[1:], start=START + timedelta(seconds=310))
+    db.update_recording(rid, status=RecordingStatus.STOPPED)
+
+    assert live.summary(rid)["distance_nm"] == pytest.approx(2.0, abs=0.02)
+    assert live.summary(rid)["distance_nm"] == pytest.approx(2.0, abs=0.02)
+    assert len(asked) == 1, "caught up once after the stop, then not again"
+
+
 # === The recorder counts as it goes ===
 
 class Message:

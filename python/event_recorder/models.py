@@ -1056,11 +1056,56 @@ class Database:
                            f"         || json_extract(payload, '$.name') GLOB :{key})")
         return '(' + ' OR '.join(clauses) + ')', params
 
+    # _match cannot use an index: the feed name is inside the payload, so asked of the
+    # rows themselves it parses every row of the recording, whatever else the query
+    # narrows by. On a 30 hour anchor recording (4.25M rows, 29-30 Dec 2026) that was
+    # 26 s a question, and the event page's first look at it took minutes and timed out.
+    #
+    # So _match is asked of each topic's first and last payload instead, a handful of
+    # index lookups, and the rows are then selected by topic, which the
+    # (recording_id, topic, timestamp) index answers directly. A topic carries one feed,
+    # so its first and last payload name it; a feed renamed partway through a recording
+    # is still found by either name.
+    _TOPIC_SAMPLES = """
+        WITH RECURSIVE topics(topic) AS (
+            SELECT MIN(topic) FROM recording_data WHERE recording_id = :rid
+            UNION ALL
+            SELECT (SELECT MIN(topic) FROM recording_data
+                    WHERE recording_id = :rid AND topic > topics.topic)
+            FROM topics WHERE topic IS NOT NULL
+        )
+        SELECT topic, (SELECT payload FROM recording_data
+                       WHERE recording_id = :rid AND topic = topics.topic
+                       ORDER BY timestamp LIMIT 1) AS payload
+        FROM topics WHERE topic IS NOT NULL
+        UNION ALL
+        SELECT topic, (SELECT payload FROM recording_data
+                       WHERE recording_id = :rid AND topic = topics.topic
+                       ORDER BY timestamp DESC LIMIT 1)
+        FROM topics WHERE topic IS NOT NULL
+    """
+
+    def feed_topics(self, conn, recording_id: int, feed) -> List[str]:
+        """The recording's topics that carry any of `feed`, in topic order."""
+        where, params = self._match(feed)
+        return [topic for (topic,) in conn.execute(f"""
+            SELECT DISTINCT topic FROM ({self._TOPIC_SAMPLES})
+            WHERE {where} ORDER BY topic
+        """, {'rid': recording_id, **params})]
+
+    def _feed_where(self, conn, recording_id: int, feed) -> Tuple[str, Dict[str, str]]:
+        """A WHERE fragment selecting the rows of `feed` by topic, and its parameters."""
+        topics = self.feed_topics(conn, recording_id, feed)
+        if not topics:
+            return '0', {}
+        params = {f'topic{i}': topic for i, topic in enumerate(topics)}
+        return 'topic IN (' + ', '.join(f':{key}' for key in params) + ')', params
+
     def track_extent(self, recording_id: int,
                      feed) -> Optional[Tuple[float, float, float, float]]:
         """(south, west, north, east) of a recording's fixes, or None if it has none."""
-        where, params = self._match(feed)
         with self.get_connection() as conn:
+            where, params = self._feed_where(conn, recording_id, feed)
             row = conn.execute(f"""
                 SELECT MIN({self._LAT}), MIN({self._LON}),
                        MAX({self._LAT}), MAX({self._LON})
@@ -1071,8 +1116,8 @@ class Database:
 
     def has_fix_within(self, recording_id: int, feed,
                        south: float, west: float, north: float, east: float) -> bool:
-        where, params = self._match(feed)
         with self.get_connection() as conn:
+            where, params = self._feed_where(conn, recording_id, feed)
             return conn.execute(f"""
                 SELECT 1 FROM recording_data
                 WHERE recording_id = :rid AND {where}
@@ -1085,8 +1130,8 @@ class Database:
     def positions_since(self, recording_id: int, feed,
                         after: Optional[datetime]) -> List[Tuple[datetime, float, float]]:
         """(timestamp, lat, lon) of fixes after `after` (or all), oldest first (FR-31)."""
-        where, params = self._match(feed)
         with self.get_connection() as conn:
+            where, params = self._feed_where(conn, recording_id, feed)
             rows = conn.execute(f"""
                 SELECT timestamp, {self._LAT}, {self._LON}
                 FROM recording_data
@@ -1099,8 +1144,8 @@ class Database:
     def max_value_since(self, recording_id: int, feed,
                         after: Optional[datetime]) -> Optional[float]:
         """The largest reading of a feed after `after` (or ever) (FR-31)."""
-        where, params = self._match(feed)
         with self.get_connection() as conn:
+            where, params = self._feed_where(conn, recording_id, feed)
             return conn.execute(f"""
                 SELECT MAX({self._NUMBER}) FROM recording_data
                 WHERE recording_id = :rid AND {where} AND timestamp > :after
@@ -1110,8 +1155,8 @@ class Database:
     def numeric_series(self, recording_id: int,
                        feed) -> List[Tuple[datetime, float]]:
         """(timestamp, value) for a feed carrying numbers, oldest first (FR-26)."""
-        where, params = self._match(feed)
         with self.get_connection() as conn:
+            where, params = self._feed_where(conn, recording_id, feed)
             rows = conn.execute(f"""
                 SELECT timestamp, {self._NUMBER} FROM recording_data
                 WHERE recording_id = :rid AND {where}

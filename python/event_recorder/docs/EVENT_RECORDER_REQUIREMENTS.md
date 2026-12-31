@@ -1311,6 +1311,16 @@ ticked; crew names are offered from those used before
   Steps implying more than 30 kt are GPS jumps and left out of the distance. On a
   replayed Frostbite race: 8.1 nm, top 6.4 kt, 776 track points, ending 15 m from the
   configured mooring.
+- **Feeds are read by topic (31 Dec 2026).** Matching a feed name inside the payload
+  could not use an index, so every question parsed every row of the recording, and
+  "only the fixes since the last" still scanned the lot. A 30 hour anchor recording
+  (157, 4.25M rows) took 26 s a question warm and minutes cold; the event page timed
+  out at nginx's 60 s during it, after it, and on the next boot, and its requests
+  queued behind the one lock all summaries shared. Now `models.feed_topics` asks the
+  feed patterns of each topic's first and last payload (milliseconds), and the five
+  questions select rows by topic through the `(recording_id, topic, timestamp)` index:
+  a refresh is an index seek, all of 157's fixes 2.5 s cold. Each recording has its own
+  lock, and a stopped recording is caught up once after it stopped and not again.
 - **The status no longer counts rows.** The data recorder counts each recording's
   messages as they arrive (seeded with one count when a recording is resumed), and the
   once-a-second status reads that. The `COUNT(*)` over `recording_data` it replaced is
