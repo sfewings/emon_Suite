@@ -241,8 +241,11 @@ class WebInterface:
         def health():
             """Lightweight health check for Docker HEALTHCHECK and load balancers."""
             try:
-                # Verify database is reachable with a minimal query
-                self.database.get_database_stats()
+                # Verify database is reachable with a minimal query. Not
+                # get_database_stats: its COUNT(*) over 42M rows took 20 s, every
+                # 30 s, and failed the check's own 10 s timeout (31 Dec 2026)
+                with self.database.get_connection() as conn:
+                    conn.execute("SELECT 1 FROM recordings LIMIT 1").fetchone()
                 return jsonify({'status': 'ok'}), 200
             except Exception as e:
                 logger.error(f"Health check failed: {e}")
