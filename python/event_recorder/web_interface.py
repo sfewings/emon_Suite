@@ -312,11 +312,16 @@ class WebInterface:
                     if status_filter:
                         recordings = [r for r in recordings if r['stage'] == status_filter]
 
-                # Add message counts
+                # Add message counts. A recording being recorded here has its
+                # count kept as messages arrive (FR-31): counting its rows took
+                # 2 s by the end of a 30 hour one, every second the dashboard
+                # was open (31 Dec 2026)
+                recorder = self.recordings.data_recorder
                 for recording in recordings:
-                    recording['message_count'] = self.database.get_recording_data_count(
-                        recording['id']
-                    )
+                    count = recorder.message_count(recording['id']) if recorder else None
+                    if count is None:
+                        count = self.database.get_recording_data_count(recording['id'])
+                    recording['message_count'] = count
 
                 return jsonify({
                     'success': True,

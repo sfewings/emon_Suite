@@ -9,6 +9,7 @@ import sqlite3
 import json
 import re
 import logging
+import threading
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import List, Dict, Optional, Tuple
@@ -118,6 +119,13 @@ class Database:
         """
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
+
+        # recording_data's row count, kept as rows are added and deleted (see
+        # recording_data_total). None until it has been counted once.
+        self._rows = None
+        self._rows_counting = False
+        self._rows_since_count = 0
+        self._rows_lock = threading.Lock()
 
         # Initialize database if doesn't exist
         if not self.db_path.exists():
@@ -802,8 +810,11 @@ class Database:
             recording_id: Recording ID
         """
         with self.get_connection() as conn:
+            rows = conn.execute("SELECT COUNT(*) FROM recording_data WHERE recording_id = ?",
+                                (recording_id,)).fetchone()[0]
             conn.execute("DELETE FROM recordings WHERE id = ?", (recording_id,))
             logger.info(f"Deleted recording {recording_id}")
+        self._rows_changed(-rows)
 
     # === Recording Data Operations ===
 
@@ -826,6 +837,7 @@ class Database:
                 INSERT INTO recording_data (recording_id, timestamp, topic, payload)
                 VALUES (?, ?, ?, ?)
             """, (recording_id, timestamp, topic, payload))
+        self._rows_changed(1)
 
     def add_messages_batch(self, messages: List[Tuple[int, datetime, str, str]]):
         """
@@ -856,6 +868,52 @@ class Database:
                 INSERT INTO recording_data (recording_id, timestamp, topic, payload)
                 VALUES (?, ?, ?, ?)
             """, messages)
+        self._rows_changed(len(messages))
+
+    # === recording_data's row count ===
+    #
+    # A COUNT(*) over recording_data reads every entry of an index: 20 s for the
+    # boat's 36M rows (31 Dec 2026), and the dashboard asks for the total every
+    # second. So it is counted once, in the background, and from then on kept by
+    # the inserts and deletes above, which are the only ones.
+
+    def recording_data_total(self, wait: bool = False) -> Optional[int]:
+        """recording_data's row count, or None while the first count runs.
+        `wait` counts there and then if it has not been counted yet."""
+        with self._rows_lock:
+            if self._rows is not None or (self._rows_counting and not wait):
+                return self._rows
+            self._rows_counting = True
+            self._rows_since_count = 0
+        if wait:
+            self._count_rows()
+        else:
+            threading.Thread(target=self._count_rows, daemon=True,
+                             name="CountRecordingData").start()
+        return self._rows
+
+    def _count_rows(self):
+        try:
+            with self.get_connection() as conn:
+                counted = conn.execute("SELECT COUNT(*) FROM recording_data").fetchone()[0]
+        except Exception as e:
+            logger.warning(f"Could not count recording_data: {e}")
+            with self._rows_lock:
+                self._rows_counting = False
+            return
+        with self._rows_lock:
+            # Rows added or deleted while it counted. One that landed between
+            # the count's start and its snapshot is counted twice, a batch at
+            # most, once, at startup.
+            self._rows = counted + self._rows_since_count
+            self._rows_counting = False
+
+    def _rows_changed(self, rows: int):
+        with self._rows_lock:
+            if self._rows is not None:
+                self._rows += rows
+            elif self._rows_counting:
+                self._rows_since_count += rows
 
     def get_recording_data(self, recording_id: int, topic_filter: str = None,
                           limit: int = None) -> List[Dict]:
@@ -1681,9 +1739,13 @@ class Database:
 
     # === Utility Methods ===
 
-    def get_database_stats(self) -> Dict:
+    def get_database_stats(self, wait: bool = False) -> Dict:
         """
         Get database statistics.
+
+        Args:
+            wait: count recording_data there and then if it has not been
+                counted yet, rather than answer None while it is
 
         Returns:
             Dict with table counts and database size
@@ -1691,13 +1753,14 @@ class Database:
         stats = {}
 
         with self.get_connection() as conn:
-            # Table counts
-            for table in ['recordings', 'recording_data', 'recording_images', 'configurations']:
+            # Table counts. Not recording_data's: see recording_data_total
+            for table in ['recordings', 'recording_images', 'configurations']:
                 cursor = conn.execute(f"SELECT COUNT(*) as count FROM {table}")
                 stats[f'{table}_count'] = cursor.fetchone()['count']
+        stats['recording_data_count'] = self.recording_data_total(wait)
 
-            # Database size
-            stats['database_size_mb'] = self.db_path.stat().st_size / (1024 * 1024)
+        # Database size
+        stats['database_size_mb'] = self.db_path.stat().st_size / (1024 * 1024)
 
         return stats
 
@@ -1729,7 +1792,7 @@ def main():
         print(f"Database initialized at {args.db_path}")
 
     if args.stats:
-        stats = db.get_database_stats()
+        stats = db.get_database_stats(wait=True)
         print("\nDatabase Statistics:")
         print(f"  Recordings: {stats['recordings_count']}")
         print(f"  Messages: {stats['recording_data_count']}")

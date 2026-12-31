@@ -1326,6 +1326,11 @@ ticked; crew names are offered from those used before
   once-a-second status reads that. The `COUNT(*)` over `recording_data` it replaced is
   what caused "database is locked" and a 23 s stop on the first dev-rig replay; none
   since. The status also carries `distance_nm` and `max_sog`.
+- **Neither does the dashboard (31 Dec 2026).** Its once-a-second `/api/status` counted
+  every row for "Total messages" (20 s for the boat's 36M), and its active list counted
+  each active recording's (2 s by the end of a 30 hour one). The total is now counted
+  once in the background after a start (`null`, shown as "counting…", until then) and
+  kept by the inserts and deletes; the active list reads the recorder's own counts.
 - **On the event page:** the header reads "● REC 1:23 · 4.2 nm", and a Track section
   draws the track so far, scaled by the cosine of the latitude so the river is not
   stretched, green at the start and red where the boat is now. The SVG is built with
