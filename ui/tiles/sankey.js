@@ -220,21 +220,26 @@
         var block = list.reduce(function (a, f) { return a + Math.max(MIN_BAND, f.value * perUnit); }, 0)
           + GAP * Math.max(0, list.length - 1);
         var y = PAD + (room - block) / 2;
-        return list.map(function (f) {
+        var placed = list.map(function (f) {
           var h = Math.max(MIN_BAND, f.value * perUnit);
           var node = { f: f, y0: y, y1: y + h };
-          svg.appendChild(svgEl("rect", { x: x, y: y, width: BAR, height: h, rx: 1.5,
+          y = node.y1 + GAP;
+          return node;
+        });
+        // Several small loads together would print their labels over each other.
+        var mids = spread(placed.map(function (p) { return (p.y0 + p.y1) / 2; }));
+        placed.forEach(function (p, i) {
+          var f = p.f, mid = mids[i];
+          svg.appendChild(svgEl("rect", { x: x, y: p.y0, width: BAR, height: p.y1 - p.y0, rx: 1.5,
                                           "class": "sk-node f-" + f.domain }));
-          var mid = y + h / 2;
           svg.appendChild(svgEl("text", { x: anchorX, y: mid - 1, "text-anchor": anchor,
                                           "class": "sk-label" }, f.label));
           svg.appendChild(svgEl("text", { x: anchorX, y: mid + 9, "text-anchor": anchor,
                                           "class": "sk-value" },
                                 ui.fmt(f.value / sc.div, sc.decimals) + " " + sc.unit +
                                 (f.approx ? " ≈" : "")));
-          y = node.y1 + GAP;
-          return node;
         });
+        return placed;
       }
 
       var left = column(sources, LEFT, LEFT - 6, "end");

@@ -48,9 +48,11 @@ Analyse_python/pandas/
 #python built modules
 *.so
 venv*/
+.venv*/
 .eggs/
+*.egg-info/
+*.egg
 build/
-pyemonlib.egg-info/
 __pycache__/
 
 python/exportCSV/tests/

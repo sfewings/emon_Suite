@@ -24,9 +24,16 @@
       "table": {
         "columns": ["Now", "Today", "Cost"],
         "rows": [
-          {"label": "Car",
-           "leds": [{"feed": "derived/car/charging", "on": "charging", "off": "idle"}],
+          {"label": "Car charger, Main",
+           "leds": [{"feed": "derived/car/charging", "on": "charging", "off": "idle"},
+                    {"feed": "derived/chargermain/leaf/charging", "on": "Leaf", "off": ""},
+                    {"feed": "derived/chargermain/outlander/charging", "on": "Outlander", "off": ""}],
            "cells": ["{Power board / Car|0} W", "{derived/car/today|0} Wh", "${derived/car/cost/today|2}"]},
+          {"label": "Car charger, Office",
+           "leds": [{"feed": "derived/carfromoffice/charging", "on": "charging", "off": "idle"},
+                    {"feed": "derived/chargeroffice/leaf/charging", "on": "Leaf", "off": ""},
+                    {"feed": "derived/chargeroffice/outlander/charging", "on": "Outlander", "off": ""}],
+           "cells": ["{Car from office plug / Car from office|0} W", "{derived/carfromoffice/today|0} Wh", "${derived/carfromoffice/cost/today|2}"]},
           {"label": "Hot water",
            "leds": [{"feed": "Hot water system / Solar pump", "on": "solar", "off": "idle"},
                     {"feed": "Hot water system / Heat pump booster", "on": "booster", "off": ""}],
@@ -36,7 +43,11 @@
            "cells": ["{Dishwasher plug / Dishwasher|0} W", "{derived/dishwasher/today|0} Wh", "${derived/dishwasher/cost/today|2}"]},
           {"label": "Washing machine",
            "leds": [{"feed": "derived/washingmachine/running", "on": "running", "off": "idle"}],
-           "cells": ["{Washing machine plug / Washing machine|0} W", "{derived/washingmachine/today|0} Wh", "${derived/washingmachine/cost/today|2}"]}
+           "cells": ["{Washing machine plug / Washing machine|0} W", "{derived/washingmachine/today|0} Wh", "${derived/washingmachine/cost/today|2}"]},
+          {"label": "Deep freezer",
+           "cells": ["{Deep freezer plug / Deep freezer|0} W", "{derived/deepfreezer/today|0} Wh", "${derived/deepfreezer/cost/today|2}"]},
+          {"label": "Main fridge",
+           "cells": ["{Main fridge plug / Main fridge|0} W", "{derived/mainfridge/today|0} Wh", "${derived/mainfridge/cost/today|2}"]}
         ]
       }
     },
@@ -125,7 +136,8 @@
     {
       "title": "Leaf", "domain": "car",
       "fresh": 600, "gone": 21600,
-      "leds": [{"feed": "Leaf / range", "test": "fresh", "on": "home", "off": "away", "big": true}],
+      "leds": [{"feed": "Leaf / range", "test": "fresh", "on": "home", "off": "away", "big": true},
+               {"feed": "derived/car/leaf/charging", "on": "charging", "off": ""}],
       "cols": 3,
       "values": [
         {"feed": "Leaf / range", "label": "Range", "big": true, "decimals": 0},
@@ -133,13 +145,15 @@
         {"feed": "Leaf / batterySOH", "label": "SOH", "decimals": 0}
       ],
       "gauge": {"feed": "Leaf / batteryChargeBars", "max": 12},
-      "lines": ["{Leaf / batteryChargeBars|0} / 12 bars · {Leaf / odometer|0} km",
+      "lines": ["Charged today {derived/car/leaf/today|0} Wh · ${derived/car/leaf/cost/today|2}",
+                "{Leaf / batteryChargeBars|0} / 12 bars · {Leaf / odometer|0} km",
                 "12 V battery {Leaf / auxBatteryVoltage|1} V"]
     },
     {
       "title": "Outlander", "domain": "car",
       "fresh": 600, "gone": 21600,
-      "leds": [{"feed": "Outlander / range", "test": "fresh", "on": "home", "off": "away", "big": true}],
+      "leds": [{"feed": "Outlander / range", "test": "fresh", "on": "home", "off": "away", "big": true},
+               {"feed": "derived/car/outlander/charging", "on": "charging", "off": ""}],
       "cols": 3,
       "values": [
         {"feed": "Outlander / range", "label": "Range", "big": true, "decimals": 0},
@@ -147,7 +161,8 @@
         {"feed": "Outlander / batterySOH", "label": "SOH", "decimals": 0}
       ],
       "gauge": {"feed": "Outlander / batteryChargeBars", "max": 12},
-      "lines": ["{Outlander / batteryChargeBars|0} / 12 bars · {Outlander / odometer|0} km",
+      "lines": ["Charged today {derived/car/outlander/today|0} Wh · ${derived/car/outlander/cost/today|2}",
+                "{Outlander / batteryChargeBars|0} / 12 bars · {Outlander / odometer|0} km",
                 "12 V battery {Outlander / auxBatteryVoltage|1} V"]
     },
     {

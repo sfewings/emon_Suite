@@ -199,6 +199,15 @@ def test_the_night_load_starts_again_at_midnight():
     assert out[start + 60.0] == pytest.approx(500 / 60.0), "yesterday's night is not today's"
 
 
+def test_a_metered_load_comes_off_the_export_and_out_of_the_night_load():
+    start, _ = energy.window("today", CAPTURED_AT)
+    t = [start, start + 60.0, start + 120.0]
+    # The Leaf bank gives 300 W at night, and 2 700 W while a car takes 2 400 W of it.
+    out = supply._export(t, {t[0]: 0.0, t[1]: 0.0, t[2]: 3000.0}, {t[0]: 300.0, t[1]: 2700.0, t[2]: 0.0},
+                         1.0, {t[1]: 2400.0, t[2]: 2400.0})
+    assert out[t[2]] == pytest.approx(3000 - 2400 - 300)
+
+
 def test_every_node_is_the_sum_of_its_ribbons(split, live):
     window = FakeWindow({("PV1", "mean"): day((0, 900.0), (1, 900.0)),
                          ("Bank A (out)", "last"): day((0, 0.0), (1, 5.0)),

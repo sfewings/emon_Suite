@@ -24,6 +24,10 @@ by pages. The operators themselves are emon_feed's; this module wires them to fe
     runs          feed (W)              output (running, count, today, yesterday), start_w,
                                         end_w, hold_s, min_s, min_wh, stale_s, price, reset;
                                         an appliance's cycles (emon_feed.Runs)
+    car_charge    feed (W)              output (wh, charging, yesterday), car, cars: [{id,
+                                        min_w, taper}], start_w, end_w, plateau_w, confirm_s,
+                                        taper_s, hold_s, stale_s, min_wh, price, reset;
+                                        which car is on a charger (emon_feed.CarCharge)
     mean          feed                  reset, positive_only
     sum           of: [feeds]           a missing input is left out; none at all gives none
     expr          expr: "{a} - {b}"     defaults: {feed: value}
@@ -73,6 +77,10 @@ STATEFUL = {
         None if s.get("end_w") is None else float(s["end_w"]), float(s.get("hold_s", 600.0)),
         float(s.get("min_s", 300.0)), float(s.get("min_wh", 10.0)), float(s.get("stale_s", 1800.0)),
         None if s.get("price") is None else float(s["price"])),
+    "car_charge": lambda s: emon_feed.CarCharge(
+        s.get("output", "wh"), s.get("cars") or [], s.get("car"),
+        **{k: s[k] for k in ("reset", "start_w", "end_w", "plateau_w", "confirm_s", "taper_s",
+                             "hold_s", "stale_s", "min_wh", "price") if s.get(k) is not None}),
 }
 STATELESS = ("sum", "expr")
 
@@ -100,6 +108,8 @@ DEFAULT_UNITS = {"integrate": "Wh", "twa": "deg", "awa": "deg", "leeway": "deg",
                  "heel": "deg", "pitch": "deg"}
 
 RUN_KINDS = {"running": "state", "count": "count", "today": "runs", "yesterday": "runs"}
+
+CHARGE_KINDS = {"wh": "energy", "charging": "state", "yesterday": "runs"}
 
 LIVE_S = 900.0
 """Replay depth for an input that only feeds live expressions."""
@@ -162,7 +172,8 @@ class Derived:
                       unit=spec.get("unit", DEFAULT_UNITS.get(op, "")),
                       kind=spec.get("kind", "energy" if op in TOTALS else "angle" if op in NAV
                                     else RUN_KINDS.get(spec.get("output", "running"), "")
-                                    if op == "runs" else ""),
+                                    if op == "runs" else CHARGE_KINDS.get(spec.get("output", "wh"), "")
+                                    if op == "car_charge" else ""),
                       decimals=spec.get("decimals"))
         if op in STATEFUL:
             if not spec.get("feed"):
@@ -322,7 +333,7 @@ class Derived:
                 start = emon_feed.period_start(now, op.reset)
                 if entry.op == "window_delta" and now < emon_feed.window_end(start, op.end):
                     start = emon_feed.period_start(start - 1.0, op.reset)  # today's still open
-                if entry.op == "runs":
+                if entry.op in ("runs", "car_charge"):
                     # Yesterday's list too, for the daily email after a restart, and a run
                     # that began before today's boundary. Capped at MAX_REPLAY_S by seeding.
                     start = emon_feed.period_start(start - 1.0, op.reset)
