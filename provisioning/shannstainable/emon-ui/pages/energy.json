@@ -7,9 +7,9 @@
       "sankey": {
         "periods": ["now", "today", "yesterday", "week", "month"],
         "default": "today",
-        "height": 280,
+        "height": 360,
         "views": ["house", "split"],
-        "splitHeight": 360
+        "splitHeight": 460
       }
     },
     {"title": "Battery banks", "domain": "batt", "span": 2, "banks": {"periods": ["now", "today", "yesterday", "week", "month"], "default": "now"}},
@@ -28,7 +28,9 @@
       ],
       "trail": {"feed": "Power board / Consumed", "minutes": 60},
       "lines": [
-        "Car {derived/car/today|0} Wh · ${derived/car/cost/today|2} · HWS {derived/hws/today|0} Wh · ${derived/hws/cost/today|2}",
+        "HWS {derived/hws/today|0} Wh · ${derived/hws/cost/today|2}",
+        "Leaf {derived/car/leaf/today|0} Wh · ${derived/car/leaf/cost/today|2} · Outlander {derived/car/outlander/today|0} Wh · ${derived/car/outlander/cost/today|2}",
+        "Car chargers: Main {derived/car/today|0} Wh · Office {derived/carfromoffice/today|0} Wh",
         "Foregone {derived/foregone/today|0} Wh · ${derived/foregone/value/today|2}"
       ]
     },

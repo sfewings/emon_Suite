@@ -48,8 +48,9 @@ used straight from the grid.
 A counter's energy in a slice is the rise of its last value from the slice before, so the
 slices add up to the counter's own total over the period; a W feed's is its mean times the
 slice. The export has no meter: it is Inverter Two's solar less the Leaf bank's charge less
-the office's load at night, which is the Leaf bank's mean discharge while Inverter Two
-makes nothing, since midnight; as derived.yml's derived/export/now computes it live.
+the circuit's metered loads (a car on the office charger) less the rest of the office's
+load at night, which is the Leaf bank's mean discharge, those loads taken off, while
+Inverter Two makes nothing, since midnight; as derived.yml's derived/export/now computes it live.
 """
 
 from __future__ import annotations
@@ -329,7 +330,9 @@ class Split:
             for load in c.loads:
                 columns[load.id] = rises(load.counter) if load.counter else energy_of(load.power)
             if c.export is not None:
-                columns[c.export.id] = _export(times, watts(c.solar.power), watts(c.battery.power), hours)
+                metered = {t: sum(columns[n.id].get(t, 0.0) for n in c.loads) / hours for t in times}
+                columns[c.export.id] = _export(times, watts(c.solar.power), watts(c.battery.power),
+                                               hours, metered)
         if self.grid is not None:
             columns[self.grid.id] = rises(self.grid.counter) if self.grid.counter else energy_of(self.grid.power)
         return [{k: col.get(t, 0.0) for k, col in columns.items()} for t in times]
@@ -432,10 +435,12 @@ class Split:
 
 
 def _export(times: List[float], solar_w: Dict[float, float], battery_w: Dict[float, float],
-            hours: float) -> Dict[float, float]:
-    """The export estimate a slice at a time, in Wh: solar less the battery's charge less
-    the night load, the battery's mean discharge while the solar made nothing, since the
-    slice's midnight (derived/office/nightLoad does the same live)."""
+            hours: float, metered_w: Optional[Dict[float, float]] = None) -> Dict[float, float]:
+    """The export estimate a slice at a time, in Wh: solar less the battery's charge, less
+    the circuit's metered loads, less the night load: the battery's mean discharge beyond
+    those loads while the solar made nothing, since the slice's midnight
+    (derived/office/nightLoad does the same live)."""
+    metered_w = metered_w or {}
     out: Dict[float, float] = {}
     day, total, count = None, 0.0, 0
     for t in times:
@@ -444,9 +449,10 @@ def _export(times: List[float], solar_w: Dict[float, float], battery_w: Dict[flo
             day, total, count = midnight, 0.0, 0
         sun = solar_w.get(t, 0.0)
         w = battery_w.get(t)
-        if sun <= 0 and w is not None and w > 0:
-            total, count = total + w, count + 1
+        metered = metered_w.get(t, 0.0)
+        if sun <= 0 and w is not None and w > metered:
+            total, count = total + w - metered, count + 1
         night = total / count if count else 0.0
         charge = max(0.0, -(w or 0.0))
-        out[t] = max(0.0, sun - charge - night) * hours
+        out[t] = max(0.0, sun - charge - metered - night) * hours
     return out

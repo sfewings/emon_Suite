@@ -915,6 +915,209 @@ class Runs(PeriodOperator):
         return self.summary(*self.yesterday)
 
 
+CHARGE_OUTPUTS = ("wh", "charging", "yesterday")
+UNKNOWN_CAR = "unknown"
+
+
+class CarCharge(PeriodOperator):
+    """Which car a charger is charging, and each car's energy, from the charger's power
+    (op car_charge).
+
+    Each car holds its own steady power until it is nearly full, so the level says which
+    it is. `cars` lists them, {id, min_w, [taper]}: a reading of `plateau_w` or more is
+    the car with the highest min_w it reaches. A car is taken as identified once its level
+    has held for `confirm_s`, so the seconds a charge takes to ramp up or fall away past
+    another car's level do not count, and everything since the charge began is then its.
+    Another car's level holding as long is a swap, and the charge is divided where that
+    level began, however short the gap between them.
+
+    Under plateau_w says nothing of which car it is: it stays with the one identified. A
+    charge that has run `taper_s` without ever reaching plateau_w is the car marked
+    `taper`, the one that tails off slowly when nearly full. Otherwise it is "unknown".
+
+    A charge starts at `start_w` and ends once under `end_w` for `hold_s`, or when the
+    readings stop for `stale_s`. Unlike op runs, one across midnight is divided there, so
+    a day's figures are that day's energy. Each entry reads one `output`:
+
+        wh          Wh into `car` since the boundary
+        charging    1 while `car` is charging, else 0
+        yesterday   the previous period's summary, for the daily email; given only when
+                    it changes, as a charger may report every 2 s
+
+    The summary is {"date", "wh", ["cost"], "complete", "cars": {id: {"wh", ["cost"]}},
+    "sessions": [{"car", "start", "end", "from", "to", "minutes", "wh", ["cost"]}]}.
+    Sessions under `min_wh` are in the totals and not listed.
+    """
+
+    def __init__(self, output: str, cars: Iterable[Mapping[str, Any]], car: Optional[str] = None,
+                 reset: str = "00:00", start_w: float = 200.0, end_w: float = 50.0,
+                 plateau_w: float = 2000.0, confirm_s: float = 60.0, taper_s: float = 300.0,
+                 hold_s: float = 600.0, stale_s: float = 1800.0, min_wh: float = 20.0,
+                 price: Optional[float] = None) -> None:
+        if output not in CHARGE_OUTPUTS:
+            raise ValueError(f"car_charge output must be one of {', '.join(CHARGE_OUTPUTS)}, not {output!r}")
+        super().__init__(reset)
+        self.levels = sorted(((float(c["min_w"]), str(c["id"])) for c in cars), reverse=True)
+        if not self.levels:
+            raise ValueError("car_charge needs its cars")
+        ids = [i for _, i in self.levels]
+        if output != "yesterday" and car not in ids + [UNKNOWN_CAR]:
+            raise ValueError(f"car_charge {output} needs a car, one of {ids}, not {car!r}")
+        self.output, self.car = output, car
+        self.taper_car = next((str(c["id"]) for c in cars if c.get("taper")), None)
+        self.start_w, self.end_w, self.plateau_w = float(start_w), float(end_w), float(plateau_w)
+        self.confirm_s, self.taper_s = float(confirm_s), float(taper_s)
+        self.hold_s, self.stale_s, self.min_wh = float(hold_s), float(stale_s), float(min_wh)
+        self.price = None if price is None else float(price)
+        # The charge in progress: {"car", "last_high"}, and its part in this period. A part
+        # holds its charge, so a car identified after midnight names yesterday's part too.
+        self.charge: Optional[Dict[str, Any]] = None
+        self.part: Optional[Dict[str, Any]] = None
+        self.level: Optional[Dict[str, Any]] = None     # a car's level being held
+        self.low_since: Optional[float] = None
+        self.prev: Optional[Tuple[float, float]] = None
+        self.yesterday: Optional[Tuple[float, List[Dict[str, Any]], bool]] = None
+        self.changed = False
+        self.clear()
+
+    def clear(self) -> None:
+        self.parts: List[Dict[str, Any]] = []
+        self.complete = True
+
+    def _open(self, car: Optional[str], start: float, wh: float = 0.0) -> None:
+        self.charge = {"car": car, "last_high": start}
+        self._open_part(start, wh)
+
+    def _open_part(self, start: float, wh: float = 0.0) -> None:
+        self.part = {"charge": self.charge, "start": start, "end": start, "wh": wh}
+        self.parts.append(self.part)
+
+    def _finish(self) -> None:
+        self.charge = self.part = self.level = self.low_since = None
+
+    def _identify(self, car: str) -> None:
+        self.charge["car"] = car
+        if self.yesterday is not None and any(p["charge"] is self.charge for p in self.yesterday[1]):
+            self.changed = True
+
+    def roll(self, t: float) -> bool:
+        stopped = (self.charge is not None and self.prev is not None
+                   and t - self.prev[0] > self.stale_s)
+        if stopped:
+            self._finish()
+        start = period_start(t, self.reset)
+        if start == self.start:
+            return stopped
+        previous, parts, complete = self.start, self.parts, self.complete
+        if previous is not None:
+            last_start = period_start(start - 1.0, self.reset)
+            self.yesterday = ((last_start, parts, complete) if previous == last_start
+                              else (last_start, [], False))
+            self.changed = True
+        self.start = start
+        self.clear()
+        self.complete = previous is not None or (t - start) <= self.stale_s
+        if self.charge is not None:
+            self.part["end"] = start
+            self._open_part(start)
+            self.level = None                           # begun again in this period
+        return previous is not None or stopped
+
+    def update(self, value: float, t: float) -> Any:
+        value = float(value)
+        self.roll(t)
+        if self.prev is not None and t <= self.prev[0]:
+            return self._given()
+        if self.charge is None:
+            if value >= self.start_w:
+                self._open(None, t)
+        else:
+            dt = t - self.prev[0]
+            wh = (value + self.prev[1]) / 2.0 * dt / 3600.0 if dt <= MAX_GAP_S else 0.0
+            self.part["wh"] += wh
+            if self.level is not None:
+                self.level["wh"] += wh
+        self.prev = (t, value)
+        if self.charge is not None:
+            self._classify(value, t)
+            if value >= self.end_w:
+                self.charge["last_high"] = self.part["end"] = t
+            elif t - self.charge["last_high"] >= self.hold_s:
+                self._finish()
+        return self._given()
+
+    def _classify(self, value: float, t: float) -> None:
+        if value < self.plateau_w:
+            self.level = None
+            if value < self.start_w:
+                self.low_since = None
+            elif self.low_since is None:
+                self.low_since = t
+            elif (self.charge["car"] is None and self.taper_car is not None
+                  and t - self.low_since >= self.taper_s):
+                self._identify(self.taper_car)
+            return
+        self.low_since = None
+        car = next((i for w, i in self.levels if value >= w), None)
+        if car is None:
+            self.level = None
+            return
+        if self.level is None or self.level["car"] != car:
+            self.level = {"car": car, "t": t, "wh": 0.0, "before": self.part["end"]}
+        if self.charge["car"] == car or t - self.level["t"] < self.confirm_s:
+            return
+        if self.charge["car"] is None:
+            self._identify(car)
+        else:                                           # a swap: divide the charge
+            self.part["wh"] -= self.level["wh"]
+            self.part["end"] = self.level["before"]
+            self._open(car, self.level["t"], self.level["wh"])
+
+    def _given(self) -> Any:
+        if self.output == "yesterday":
+            if not self.changed:
+                return None
+            self.changed = False
+        return self.value
+
+    def _with_cost(self, wh: float) -> Dict[str, Any]:
+        out: Dict[str, Any] = {"wh": round(wh, 1)}
+        if self.price is not None:
+            out["cost"] = round(wh / 1000.0 * self.price, 2)
+        return out
+
+    def summary(self, start: float, parts: List[Dict[str, Any]], complete: bool) -> Dict[str, Any]:
+        cars: Dict[str, float] = {}
+        sessions = []
+        for p in parts:
+            car = p["charge"]["car"] or UNKNOWN_CAR
+            cars[car] = cars.get(car, 0.0) + p["wh"]
+            if p["wh"] >= self.min_wh:
+                sessions.append({
+                    "car": car, "start": int(round(p["start"])), "end": int(round(p["end"])),
+                    "from": _time.strftime("%H:%M", _time.localtime(p["start"])),
+                    "to": _time.strftime("%H:%M", _time.localtime(p["end"])),
+                    "minutes": int(round((p["end"] - p["start"]) / 60.0)),
+                    **self._with_cost(p["wh"])})
+        return {"date": _time.strftime("%Y-%m-%d", _time.localtime(start)),
+                **self._with_cost(sum(cars.values())), "complete": bool(complete),
+                "cars": {car: self._with_cost(wh) for car, wh in cars.items()},
+                "sessions": sessions}
+
+    @property
+    def value(self) -> Any:
+        if self.output == "yesterday":
+            return None if self.yesterday is None else self.summary(*self.yesterday)
+        if self.start is None:
+            return None
+        mine = None if self.car == UNKNOWN_CAR else self.car
+        if self.output == "charging":
+            on = (self.charge is not None and self.charge["car"] == mine
+                  and self.prev[1] >= self.end_w)
+            return 1.0 if on else 0.0
+        return sum((p["wh"] for p in self.parts if p["charge"]["car"] == mine), 0.0)
+
+
 # --------------------------------------------------------------------------------------
 # Expressions (op expr)
 #

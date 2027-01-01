@@ -25,6 +25,9 @@ exported:
   - derived/dishwasher/runs/yesterday          # Node-RED daily email, "Appliance runs"
   - derived/washingmachine/runs/today
   - derived/washingmachine/runs/yesterday      # Node-RED daily email, "Appliance runs"
+  - derived/chargermain/runs/yesterday         # the same, its Car charging section
+  - derived/chargeroffice/runs/yesterday
+  - derived/car/unknown/today                  # All feeds: charging no car was matched to
 
 # Where each input lives in Influx (measurement, sensor tag), so a restart replays today.
 influx:
@@ -34,8 +37,12 @@ influx:
   Power board / Car (pulse):                          pulse pulse/0/4
   Dishwasher plug / Dishwasher (pulse):               pulse pulse/1/0
   Washing machine plug / Washing machine (pulse):     pulse pulse/2/0
+  Deep freezer plug / Deep freezer (pulse):           pulse pulse/3/0
+  Car from office plug / Car from office (pulse):     pulse pulse/4/0
+  Main fridge plug / Main fridge (pulse):             pulse pulse/5/0
   Dishwasher plug / Dishwasher:                       power power/1/0
   Washing machine plug / Washing machine:             power power/2/0
+  Car from office plug / Car from office:             power power/4/0
   Power board / Imported:                             power power/0/3
   Power board / Car:                                  power power/0/4
   Inverter One / pvInputPower:                        power inverter/pvInputPower/0
@@ -143,11 +150,18 @@ sankey:
              LiFePO monitor 5 / Battery-280Ah (pulseOut)]
 
     - id: car
-      label: Car
+      label: Car (Main)
       side: load
       domain: car
       now: Power board / Car
       window: {method: counter, of: [Power board / Car (pulse)]}
+
+    - id: carfromoffice
+      label: Car (Office)
+      side: load
+      domain: car
+      now: Car from office plug / Car from office
+      window: {method: counter, of: [Car from office plug / Car from office (pulse)]}
 
     - id: hws
       label: Hot water
@@ -156,7 +170,7 @@ sankey:
       now: Power board / HWS
       window: {method: counter, of: [Power board / HWS (pulse)]}
 
-    # The Tasmota plugs (docs/tasmota_plugs.md), both on Main.
+    # The Tasmota plugs (docs/tasmota_plugs.md), all on Main but the office's car charger, above.
     - id: dishwasher
       label: Dishwasher
       side: load
@@ -170,6 +184,20 @@ sankey:
       domain: power
       now: Washing machine plug / Washing machine
       window: {method: counter, of: [Washing machine plug / Washing machine (pulse)]}
+
+    - id: deepfreezer
+      label: Deep freezer
+      side: load
+      domain: power
+      now: Deep freezer plug / Deep freezer
+      window: {method: counter, of: [Deep freezer plug / Deep freezer (pulse)]}
+
+    - id: mainfridge
+      label: Main fridge
+      side: load
+      domain: power
+      now: Main fridge plug / Main fridge
+      window: {method: counter, of: [Main fridge plug / Main fridge (pulse)]}
 
     # The export estimate (derived/export/now, below) has no single Influx series, so a
     # past window takes the split view's figure, rebuilt a bucket at a time: close to
@@ -185,9 +213,11 @@ sankey:
 
   # The other view: which source fed which load, no house in the middle (supply.py,
   # DESIGN 6.7). The wiring, from the owner (30 Oct 2026): two circuits that never meet.
-  # Main is Inverters One and Three with Banks 1 to 3, and carries the car and the hot
-  # water (and the dishwasher and washing machine, on Tasmota plugs since 20 Nov 2026). Office is Inverter Two with the Leaf bank (the old Nissan Leaf pack; the car
-  # called Leaf is a load on Main) and is the only one that exports, and only solar.
+  # Main is Inverters One and Three with Banks 1 to 3, and carries the original car
+  # charger, the hot water and, on Tasmota plugs, the dishwasher, washing machine, deep
+  # freezer and main fridge. Office is Inverter Two with the Leaf bank (the old Nissan Leaf
+  # pack, not the car called Leaf) and the second car charger (owner, 1 Jan 2027), and is
+  # the only one that exports, and only solar. Either car may be on either charger.
   # Everything the house uses is on the two circuits; an import is an occasional load
   # straight off the grid, and a manual battery charge from the grid perhaps once a year,
   # which shows as Unmatched. LiFePO monitor 4's Inverter 2 shunt is disconnected.
@@ -209,18 +239,25 @@ sankey:
           in: [LiFePO monitor 5 / Battery-510Ah (pulseOut), LiFePO monitor 5 / Battery-320Ah (pulseOut),
                LiFePO monitor 5 / Battery-280Ah (pulseOut)]
         loads:
-          - {id: car, label: Car, domain: car, power: Power board / Car, counter: Power board / Car (pulse)}
+          - {id: car, label: Car (Main), domain: car, power: Power board / Car, counter: Power board / Car (pulse)}
           - {id: hws, label: Hot water, domain: heat, power: Power board / HWS, counter: Power board / HWS (pulse)}
           - {id: dishwasher, label: Dishwasher, domain: power, power: Dishwasher plug / Dishwasher,
              counter: Dishwasher plug / Dishwasher (pulse)}
           - {id: washingmachine, label: Washing machine, domain: power, power: Washing machine plug / Washing machine,
              counter: Washing machine plug / Washing machine (pulse)}
+          - {id: deepfreezer, label: Deep freezer, domain: power, power: Deep freezer plug / Deep freezer,
+             counter: Deep freezer plug / Deep freezer (pulse)}
+          - {id: mainfridge, label: Main fridge, domain: power, power: Main fridge plug / Main fridge,
+             counter: Main fridge plug / Main fridge (pulse)}
         house: {id: house_main, label: House Main}
       - id: office
         label: Office
         solar: {id: solar_office, label: Solar Office, power: [Inverter Two / pvInputPower]}
         # No shunt: in and out from the BMS's power, + out of the battery.
         battery: {id: leaf_bank, label: Leaf bank, power: [BMS - Leaf Bank / power]}
+        loads:
+          - {id: carfromoffice, label: Car (Office), domain: car, power: Car from office plug / Car from office,
+             counter: Car from office plug / Car from office (pulse)}
         export: {id: export, label: Export, now: derived/export/now}
         house: {id: house_office, label: House Office}
     grid:
@@ -337,10 +374,13 @@ derived:
   # night just gone. Node-RED's took off the average import instead, from when Inverter
   # Two's circuit ran from the grid at night; with the Leaf bank carrying it, the import
   # is near 0 and that counted the Leaf bank's charge and the office's load as export.
+  # The office car charger is metered, so it comes off as it is, by day, and out of the
+  # night's mean, or a car charged overnight would be taken off the whole next day.
   # supply.py rebuilds the same a bucket at a time for a past period.
   - id: office/nightDischarge
     op: expr
-    expr: "max(0, {BMS - Leaf Bank / power}) if {Inverter Two / pvInputPower} <= 0 else 0"
+    expr: "max(0, {BMS - Leaf Bank / power} - {Car from office plug / Car from office}) if {Inverter Two / pvInputPower} <= 0 else 0"
+    defaults: {Car from office plug / Car from office: 0}
     unit: W
     kind: power
   - id: office/nightLoad
@@ -352,8 +392,8 @@ derived:
     decimals: 0
   - id: export/now
     op: expr
-    expr: "max(0, {Inverter Two / pvInputPower} - max(0, -{BMS - Leaf Bank / power}) - {derived/office/nightLoad})"
-    defaults: {derived/office/nightLoad: 0}
+    expr: "max(0, {Inverter Two / pvInputPower} - max(0, -{BMS - Leaf Bank / power}) - {Car from office plug / Car from office} - {derived/office/nightLoad})"
+    defaults: {derived/office/nightLoad: 0, Car from office plug / Car from office: 0}
     unit: W
     kind: power
     decimals: 0
@@ -363,15 +403,53 @@ derived:
     op: expr
     expr: "{Power board / Car} >= 200"
     kind: state
+  - id: carfromoffice/charging
+    op: expr
+    expr: "{Car from office plug / Car from office} >= 200"
+    kind: state
+
+  # Which car is on which charger (op car_charge, emon_feed.CarCharge), by the power each
+  # holds until nearly full. From six weeks of the Main charger, 21 Nov 2026 to 1 Jan 2027:
+  # the Leaf 2380 to 2430 W, falling away in seconds when full; the Outlander 2240 to
+  # 2265 W, then tailing off for up to an hour. Nothing settled from 2280 to 2360 W.
+  # PROVISIONAL for the office charger: the same levels, before any car was charged there.
+  # Its circuit read 245 V against Main's 240 V, and a car draws in proportion. Check its
+  # first charge of each car, and give it its own cars: list if they read wrong.
+  - &charger_main {id: chargermain/leaf/today, op: car_charge, output: wh, car: leaf, unit: Wh, decimals: 0,
+                   feed: Power board / Car, price: 0.262,
+                   cars: [{id: leaf, min_w: 2330}, {id: outlander, min_w: 2000, taper: true}]}
+  - {<<: *charger_main, id: chargermain/outlander/today, car: outlander}
+  - {<<: *charger_main, id: chargermain/unknown/today, car: unknown}
+  - {<<: *charger_main, id: chargermain/leaf/charging, output: charging, car: leaf, unit: ""}
+  - {<<: *charger_main, id: chargermain/outlander/charging, output: charging, car: outlander, unit: ""}
+  - {<<: *charger_main, id: chargermain/runs/yesterday, output: yesterday, unit: "", decimals: null}
+  - &charger_office {<<: *charger_main, id: chargeroffice/leaf/today, feed: Car from office plug / Car from office}
+  - {<<: *charger_office, id: chargeroffice/outlander/today, car: outlander}
+  - {<<: *charger_office, id: chargeroffice/unknown/today, car: unknown}
+  - {<<: *charger_office, id: chargeroffice/leaf/charging, output: charging, car: leaf, unit: ""}
+  - {<<: *charger_office, id: chargeroffice/outlander/charging, output: charging, car: outlander, unit: ""}
+  - {<<: *charger_office, id: chargeroffice/runs/yesterday, output: yesterday, unit: "", decimals: null}
+
+  # Each car, whichever charger it is on.
+  - {id: car/leaf/today,      op: sum, of: [derived/chargermain/leaf/today, derived/chargeroffice/leaf/today],           unit: Wh, kind: energy, decimals: 0}
+  - {id: car/outlander/today, op: sum, of: [derived/chargermain/outlander/today, derived/chargeroffice/outlander/today], unit: Wh, kind: energy, decimals: 0}
+  - {id: car/unknown/today,   op: sum, of: [derived/chargermain/unknown/today, derived/chargeroffice/unknown/today],     unit: Wh, kind: energy, decimals: 0}
+  - {id: car/leaf/cost/today,      op: expr, expr: "{derived/car/leaf/today} / 1000 * 0.262",      unit: "$", kind: money, decimals: 2}
+  - {id: car/outlander/cost/today, op: expr, expr: "{derived/car/outlander/today} / 1000 * 0.262", unit: "$", kind: money, decimals: 2}
+  - {id: car/leaf/charging,      op: sum, of: [derived/chargermain/leaf/charging, derived/chargeroffice/leaf/charging],           kind: state}
+  - {id: car/outlander/charging, op: sum, of: [derived/chargermain/outlander/charging, derived/chargeroffice/outlander/charging], kind: state}
 
   # --- Energy today (Accumulate daily usage, Calculate solar production) ---------------
   - {id: hws/today,      op: daily_delta, feed: Power board / HWS (pulse),      unit: Wh}
   - {id: consumed/today, op: daily_delta, feed: Power board / Consumed (pulse), unit: Wh}
   - {id: import/today,   op: daily_delta, feed: Power board / Imported (pulse), unit: Wh}
   - {id: car/today,      op: daily_delta, feed: Power board / Car (pulse),      unit: Wh}
-  # Tasmota plugs (pulse subnodes 1 and 2; docs/tasmota_plugs.md)
+  # Tasmota plugs (pulse subnodes 1 to 5; docs/tasmota_plugs.md)
   - {id: dishwasher/today,     op: daily_delta, feed: Dishwasher plug / Dishwasher (pulse),           unit: Wh}
   - {id: washingmachine/today, op: daily_delta, feed: Washing machine plug / Washing machine (pulse), unit: Wh}
+  - {id: deepfreezer/today, op: daily_delta, feed: Deep freezer plug / Deep freezer (pulse), unit: Wh}
+  - {id: carfromoffice/today, op: daily_delta, feed: Car from office plug / Car from office (pulse), unit: Wh}
+  - {id: mainfridge/today, op: daily_delta, feed: Main fridge plug / Main fridge (pulse), unit: Wh}
 
   # --- Appliance runs (op runs, emon_feed.Runs): cycles found in each plug's power -------
   # running drives the Power tile's pill; yesterday is read by Node-RED's daily email
@@ -427,6 +505,9 @@ derived:
   - {id: car/cost/today,       op: expr, expr: "{derived/car/today} / 1000 * 0.262",       unit: "$", kind: money, decimals: 2}
   - {id: dishwasher/cost/today,     op: expr, expr: "{derived/dishwasher/today} / 1000 * 0.262",     unit: "$", kind: money, decimals: 2}
   - {id: washingmachine/cost/today, op: expr, expr: "{derived/washingmachine/today} / 1000 * 0.262", unit: "$", kind: money, decimals: 2}
+  - {id: deepfreezer/cost/today, op: expr, expr: "{derived/deepfreezer/today} / 1000 * 0.262", unit: "$", kind: money, decimals: 2}
+  - {id: carfromoffice/cost/today, op: expr, expr: "{derived/carfromoffice/today} / 1000 * 0.262", unit: "$", kind: money, decimals: 2}
+  - {id: mainfridge/cost/today, op: expr, expr: "{derived/mainfridge/today} / 1000 * 0.262", unit: "$", kind: money, decimals: 2}
   - {id: export/value/today,   op: expr, expr: "{derived/export/today} / 1000 * 0.07135",  unit: "$", kind: money, decimals: 2}
   - {id: foregone/value/today, op: expr, expr: "{derived/foregone/today} / 1000 * 0.07135", unit: "$", kind: money, decimals: 2}
 

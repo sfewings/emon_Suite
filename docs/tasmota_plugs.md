@@ -27,6 +27,22 @@ now and then, so after a power cut it can step back a little. It is logged as re
 anything that differences the counter should, as for the other pulse counters, treat a
 step back as a reset.
 
+## The plugs at shannstainable
+
+| subnode | Topic | plug | since |
+|---|---|---|---|
+| 1 | `tasmota_dishwasher` | Dishwasher | 20 Nov 2026 |
+| 2 | `tasmota_washingmachine` | Washing machine | 20 Nov 2026 |
+| 3 | `tasmota_deep_freezer` | Deep freezer | 1 Jan 2027 |
+| 4 | `tasmota_car_from_office` | Car from office | 1 Jan 2027 |
+| 5 | `tasmota_main_fridge` | Main fridge | 1 Jan 2027 |
+| 6 | `tasmota_test_unit` | Test unit (All feeds page only) | 1 Jan 2027 |
+
+Car from office is on the Office circuit, every other plug on Main (owner, 1 Jan 2027).
+Subnodes 3 to 5 have a row on the House page's Appliances tile and a ribbon in both views
+of the Energy page's Sankey. The test unit has neither: it may measure something already
+metered.
+
 ## Adding a plug
 
 1. **On the plug** (its web page, Configuration, or the Console):
@@ -102,6 +118,26 @@ At shannstainable, from the production checkout:
 cd /share/emon_Suite/provisioning/shannstainable
 docker compose up -d --no-deps emon_tasmota_to_mqtt
 ```
+
+## Car charging (which car, on which charger)
+
+Two chargers, either car on either: Main is the power board's `Power board / Car`, Office
+the `tasmota_car_from_office` plug. emon_live tells the cars apart by the power each holds
+until nearly full (`op: car_charge`, `emon_feed.CarCharge`; the entries and the levels are
+in `derived.yml`): the Leaf about 2.4 kW, falling away in seconds when full, the Outlander
+about 2.25 kW, then a slow taper. A swap of cars within one session is found too.
+
+| feed | what |
+|---|---|
+| `derived/chargermain/<car>/today`, `derived/chargeroffice/<car>/today` | Wh into `leaf`, `outlander` or `unknown` from that charger |
+| `derived/chargermain/<car>/charging`, `derived/chargeroffice/<car>/charging` | 1 while that car is charging there |
+| `derived/car/<car>/today`, `/cost/today`, `/charging` | the car, whichever charger |
+| `derived/chargermain/runs/yesterday`, `derived/chargeroffice/runs/yesterday` | each car's total and sessions, for Node-RED's daily email |
+
+A session across midnight is divided there, unlike an appliance's run, so each day's
+figures are that day's energy. **Check the office charger's first charge of each car:** its
+levels are the Main charger's, and that circuit's voltage is a little higher. If a car is
+named wrongly, give `chargeroffice` its own `cars:` list.
 
 ## Appliance runs (dishwasher, washing machine)
 
