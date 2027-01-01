@@ -158,6 +158,14 @@ def test_index_uses_only_relative_urls():
         assert not url.startswith(("/", "http:", "https:")), url
 
 
+def test_index_icons_exist():
+    with open(os.path.join(UI, "index.html"), encoding="utf-8") as f:
+        icons = re.findall(r'<link rel="(?:icon|apple-touch-icon)"[^>]*href="([^"]+)"', f.read())
+    assert len(icons) == 3
+    for icon in icons:
+        assert os.path.isfile(os.path.join(UI, icon)), icon
+
+
 def test_lint_knows_external_feeds_and_warns_until_they_arrive(tmp_path):
     (tmp_path / "pages").mkdir()
     (tmp_path / "pages" / "p.json").write_text(json.dumps({"tiles": [{"lines": ["{derived/dog/lastFed|time}"]}]}))

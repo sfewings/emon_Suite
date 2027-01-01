@@ -12,6 +12,11 @@
   if (!/(\/|\.html)$/.test(location.pathname))
     location.replace(location.pathname + "/" + location.search + location.hash);
 </script>
+<!-- The tab icon. icon.svg is the drawing; the PNGs are rendered from it, for browsers
+     without SVG icons (iOS 12) and for the iOS home screen. -->
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+<link rel="icon" type="image/svg+xml" sizes="any" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="emon-ui.css">
 <script src="viewport.js"></script>
 </head>
